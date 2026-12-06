@@ -2,7 +2,15 @@ README for haproxy-log-replay-tool
 
 BUILDING
 
+Requires a JDK (tested with 21) and Apache Ant 1.10+ with the optional JUnit
+task (e.g. on Debian/Ubuntu: apt-get install ant ant-optional).  All library
+dependencies are checked in under lib/java.
+
     ]$ ant package
+
+To compile and run the unit tests (results are written to testResults/):
+
+    ]$ ant test
 
 INSTALLATION
 

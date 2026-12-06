@@ -36,9 +36,9 @@ public class HttpGetConsumer extends Consumer<HttpGet>  {
 	
 	protected static HttpClient createThreadSafeClient(HttpVersion version) {
 	    HttpParams params = new BasicHttpParams();
-	    params.setParameter("http.socket.timeout", new Integer(1000 * 60 * 5)); // 5 min timeout on socket connection (SO_TIMEOUT)
-		params.setParameter("http.connection.timeout", new Integer(0)); // no timeout on http connection
-		params.setParameter("http.connection-manager.timeout", new Long(0)); // no timeout on http connection manager
+	    params.setParameter("http.socket.timeout", Integer.valueOf(1000 * 60 * 5)); // 5 min timeout on socket connection (SO_TIMEOUT)
+		params.setParameter("http.connection.timeout", Integer.valueOf(0)); // no timeout on http connection
+		params.setParameter("http.connection-manager.timeout", Long.valueOf(0)); // no timeout on http connection manager
 	    
         HttpProtocolParams.setVersion(params, version);      
         

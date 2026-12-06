@@ -109,7 +109,7 @@ public class HAProxyLogParserTest extends TestCase {
 			numEntries++;
 		}
 		
-		assertEquals(new Integer(numEntries), new Integer(10));
+		assertEquals(Integer.valueOf(numEntries), Integer.valueOf(10));
 	}
 
 }

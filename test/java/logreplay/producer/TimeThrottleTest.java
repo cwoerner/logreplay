@@ -128,7 +128,7 @@ public class TimeThrottleTest extends TestCase {
 		assertEquals("Throttle unexpectedly designated as behind schedule.", behindSchedule, scheduleOffset < 0);
 		
 		if (expectedDelay != 0) {
-			Float percentage = (new Float(scheduleOffset) / new Float(expectedDelay)) * 100;
+			Float percentage = (Float.valueOf(scheduleOffset) / Float.valueOf(expectedDelay)) * 100;
 			//System.out.println("ThrottledDuration " + throttledDuration + " expectedDelay " + expectedDelay + " Percentage " + percentage);
 			assertTrue("Throttle delay not within tolerance. ExpectedDelay: '" + expectedDelay + "', actualDelay: '"
 			        + scheduleOffset + "'", (percentage > LOWER_PERCENTAGE_TOLERANCE)
