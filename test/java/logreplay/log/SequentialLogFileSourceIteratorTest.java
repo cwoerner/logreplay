@@ -29,7 +29,17 @@ public class SequentialLogFileSourceIteratorTest extends TestCase {
 	
 	protected void setUp() throws Exception {
 		super.setUp();
-		dir = System.getProperty("java.io.tmpdir");
+		/*
+		 * Use a fresh, empty directory per test so that files left behind by other
+		 * tests (or other processes using java.io.tmpdir) can't leak in.  Leftover
+		 * files would otherwise skew counts and suppress inotify CREATE events.
+		 */
+		File tmpDir = File.createTempFile("seqlogiter", "");
+		tmpDir.delete();
+		if (!tmpDir.mkdir()) {
+			throw new IOException("unable to create temp dir " + tmpDir);
+		}
+		dir = tmpDir.getCanonicalPath();
 		t = new TestFileGenerator();
 		t2 = new NewFileGenerator();
 	}
@@ -39,24 +49,44 @@ public class SequentialLogFileSourceIteratorTest extends TestCase {
 		super.tearDown();
 		if (null != t) t.deleteAllFiles();
 		if (null != t2) t2.deleteAllFiles();
+		File tmpDir = new File(dir);
+		File[] files = tmpDir.listFiles();
+		if (null != files) {
+			for (File f : files) {
+				f.delete();
+			}
+		}
+		tmpDir.delete();
 	}
 	
 	
-	public void testNextWithLiveWatcher() throws IOException {
+	public void testNextWithLiveWatcher() throws Exception {
 
 		// create the test file first; it needs to be in place before we set up the iterator to wait for the 2nd file
 
 		t.start();
+		t.join();
 		SequentialLogFileSourceIterator it = new SequentialLogFileSourceIterator(dir, new HAProxyLogParser());
 			
 		// now we can create the new file, which will trigger use of the test file
 
-		t2.start();
-		
-	    if (it.hasNext()) {
-	    	LogFileSource name = it.next();
-	    	assertEquals(name.getId(), new File(new File(dir), prefix + suffix1).getCanonicalPath());
-	    }
+		try {
+			t2.start();
+
+			// don't block forever in next() if the watcher never fires
+			long deadline = System.currentTimeMillis() + 10000;
+			while (it.size() == 0 && System.currentTimeMillis() < deadline) {
+				Thread.sleep(50);
+			}
+			assertTrue("timed out waiting for file watcher to enqueue a source", it.size() > 0);
+
+			assertTrue(it.hasNext());
+			LogFileSource name = it.next();
+			assertEquals(new File(new File(dir), prefix + suffix1).getCanonicalPath(), name.getId());
+		} finally {
+			t2.join();
+			it.shutdown();
+		}
 	}
 	
 	public void testIsLogfileReplayable() { 

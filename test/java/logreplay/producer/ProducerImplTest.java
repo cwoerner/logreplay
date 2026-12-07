@@ -60,7 +60,7 @@ public class ProducerImplTest extends TestCase {
 			assertNotNull(get);
 		}
 		assertTrue(producer.isExhausted());
-		assertEquals(new Long(i), new Long(depth));
+		assertEquals(Long.valueOf(i), Long.valueOf(depth));
 	}
 
 	

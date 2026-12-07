@@ -21,9 +21,9 @@ public class HttpGetConsumerTest extends TestCase {
 		HttpClient client = HttpGetConsumer.createThreadSafeClient(HttpVersion.HTTP_1_1);
 		assertNotNull(client);
 		
-		assertEquals(new Integer(1000 * 60 * 5), (Integer) client.getParams().getParameter("http.socket.timeout"));
-		assertEquals(new Integer(0), (Integer) client.getParams().getParameter("http.connection.timeout"));
-		assertEquals(new Long(0), (Long) client.getParams().getParameter("http.connection-manager.timeout"));
+		assertEquals(Integer.valueOf(1000 * 60 * 5), (Integer) client.getParams().getParameter("http.socket.timeout"));
+		assertEquals(Integer.valueOf(0), (Integer) client.getParams().getParameter("http.connection.timeout"));
+		assertEquals(Long.valueOf(0), (Long) client.getParams().getParameter("http.connection-manager.timeout"));
 		
 		assertEquals(0, ConnManagerParams.getTimeout(client.getParams()));
 	}

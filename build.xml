@@ -52,9 +52,16 @@
     <!-- Note: Opted for uname over the java system properties "sun.arch.data.model" or "os.arch" since these only
          return the architecture of the running jvm which can differ from the actual os architecture -->
 	<target name="detectArch" unless="isWindows">
-          <exec executable="uname" outputproperty="osArch">
+          <exec executable="uname" outputproperty="osArch.p">
             <arg value="-p"/>
-          </exec> 
+          </exec>
+          <!-- many linux distros report "unknown" for uname -p; fall back to uname -m //-->
+          <exec executable="uname" outputproperty="osArch.m">
+            <arg value="-m"/>
+          </exec>
+          <condition property="osArch" value="${osArch.m}" else="${osArch.p}">
+            <equals arg1="${osArch.p}" arg2="unknown"/>
+          </condition>
           <echo>Processor type: ${osArch}
 	    java.library.path: ${java.library.path}
 	    </echo>
@@ -80,12 +87,12 @@
 	</target>
 
 	<target name="clean.test">
-		<delete dir="${haproxy-log-replay-tool.test.results.java.dir}" failonerror="false" />
+		<delete dir="${haproxy-log-replay-tool.test.results.dir}" failonerror="false" />
 		<delete dir="${haproxy-log-replay-tool.build.test.classes.java.dir}" failonerror="false" />
 	</target>
 
 	<target name="compile.tests.java" depends="prepare.tests.java, compile.java">
-		<javac srcdir="${haproxy-log-replay-tool.test.java.dir}" destdir="${haproxy-log-replay-tool.build.test.classes.java.dir}" debug="on" debuglevel="lines,vars,source">
+		<javac srcdir="${haproxy-log-replay-tool.test.java.dir}" destdir="${haproxy-log-replay-tool.build.test.classes.java.dir}" includeantruntime="false" debug="on" debuglevel="lines,vars,source">
 
 			<!-- the whole classpath including all dependencies //-->
 			<classpath refid="classpath" />
@@ -113,7 +120,7 @@
 
 	<target name="test.java" depends="compile.tests.java, detectArch">
 
-		<junit haltonfailure="no" failureproperty="tests.fail" fork="true" forkmode="once" maxmemory="1024M">
+		<junit haltonfailure="no" failureproperty="tests.fail" errorproperty="tests.fail" fork="true" forkmode="once" maxmemory="1024M" timeout="600000">
 		  <sysproperty key="java.library.path" value="${java.library.path}:${basedir}/lib/java/${osArch}" />
 			<classpath>
     	  		<fileset dir="${haproxy-log-replay-tool.lib.dir}" includes="**/*jar" />
@@ -124,6 +131,7 @@
 		  	</classpath>
 
 			<formatter type="xml" />
+			<formatter type="brief" usefile="false" />
 			<batchtest  todir="${haproxy-log-replay-tool.test.results.dir}">
 				<fileset dir="${haproxy-log-replay-tool.build.test.classes.java.dir}">
 					<include name="**/*Test.class" />
@@ -184,7 +192,7 @@
 		</path>
 	  		
 		<javac srcdir="${haproxy-log-replay-tool.src.java.dir}" destdir="${haproxy-log-replay-tool.build.java.dir}"
-			debug="on" debuglevel="lines,vars,source">
+			includeantruntime="false" debug="on" debuglevel="lines,vars,source">
 			<classpath refid="classpath.compile" />
 		</javac>
 	  
