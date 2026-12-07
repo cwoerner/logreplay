@@ -8,6 +8,8 @@ package(default_visibility = ["//visibility:public"])
 java_library(
     name = "logreplay",
     srcs = glob(["**/*.java"]),
+    resource_strip_prefix = "src/java",
+    resources = ["commons-logging.properties"],
     deps = [
         "@logreplay_maven//:ch_qos_reload4j_reload4j",
         "@logreplay_maven//:org_apache_httpcomponents_httpclient",
