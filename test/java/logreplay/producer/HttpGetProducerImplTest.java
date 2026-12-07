@@ -52,7 +52,7 @@ public class HttpGetProducerImplTest extends TestCase {
 		
 		producer = new HttpGetProducerImpl(
 				new HttpGetHttpLogEntryMapper("http://localhost"), 
-				(Iterator<LogFileSource>)Arrays.asList(new LogFileSource[] {
+				Arrays.asList(new LogFileSource[] {
 						new LogFileSource(UUID.randomUUID().toString(), new HAProxyLogParser()) { 
 							public Reader getReader() { 
 								return new StringReader(logData.toString());

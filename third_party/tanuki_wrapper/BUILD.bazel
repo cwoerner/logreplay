@@ -1,0 +1,17 @@
+# Java Service Wrapper 3.4.0 (Tanuki Software), used by src/bin/haproxy-log-replay.sh
+# to run the replayer as a daemon. Vendored so that wrapper.jar matches the
+# wrapper executables in src/bin and the JNI libraries below.
+load("@rules_java//java:java_import.bzl", "java_import")
+
+package(default_visibility = ["//visibility:public"])
+
+java_import(
+    name = "wrapper",
+    jars = ["wrapper.jar"],
+)
+
+# Individual files are packaged into the distribution by //:BUILD.bazel.
+exports_files(glob([
+    "*.jar",
+    "native/**",
+]))

@@ -1,0 +1,26 @@
+load("@rules_java//java:java_test.bzl", "java_test")
+load("//tools/platforms:defs.bzl", "native_library_path_jvm_flags")
+
+# One java_test per *Test.java, so that each test class is cached, sharded and
+# reported independently. Run them all with `bazel test //...`.
+[
+    java_test(
+        name = src.rsplit("/", 1)[-1].removesuffix(".java"),
+        size = "small",
+        srcs = [src],
+        # The live-watcher tests load JNotify's JNI library.
+        data = ["//third_party/jnotify:native"],
+        jvm_flags = native_library_path_jvm_flags("third_party/jnotify"),
+        test_class = src.removesuffix(".java").replace("/", "."),
+        runtime_deps = ["//test/resources"],
+        deps = [
+            "//src/java:logreplay",
+            "//third_party/jnotify",
+            "@logreplay_maven//:junit_junit",
+            "@logreplay_maven//:log4j_log4j",
+            "@logreplay_maven//:org_apache_httpcomponents_httpclient",
+            "@logreplay_maven//:org_apache_httpcomponents_httpcore",
+        ],
+    )
+    for src in glob(["**/*Test.java"])
+]

@@ -35,6 +35,7 @@ public class HAProxyLogParserTest extends TestCase {
 		assertFalse(entIter.hasNext());
 	}
 	
+	@SuppressWarnings("deprecation") // new URL(String): checks the lenient URL syntax the replayer accepts
 	public void testParseReaderBasic() throws ParseException { 
 		
 		List<String> logDataItems = new ArrayList<String>();

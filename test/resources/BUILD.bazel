@@ -1,0 +1,9 @@
+load("@rules_java//java:java_library.bzl", "java_library")
+
+package(default_visibility = ["//test:__subpackages__"])
+
+java_library(
+    name = "resources",
+    resource_strip_prefix = "test/resources",
+    resources = ["log4j.properties"],
+)

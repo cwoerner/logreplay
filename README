@@ -2,48 +2,78 @@ README for haproxy-log-replay-tool
 
 BUILDING
 
-Requires a JDK (tested with 21) and Apache Ant 1.10+ with the optional JUnit
-task (e.g. on Debian/Ubuntu: apt-get install ant ant-optional).  All library
-dependencies are checked in under lib/java.
+The build uses Bazel (version pinned in .bazelversion). Install Bazelisk
+(https://github.com/bazelbuild/bazelisk, or `npm install -g @bazel/bazelisk`);
+it downloads the pinned Bazel automatically. No local JDK is needed: Bazel
+downloads and pins its own (remotejdk 21).
 
-    ]$ ant package
+    ]$ bazel build //...          # compile everything
+    ]$ bazel test //...           # run the unit tests
 
-To compile and run the unit tests (results are written to testResults/):
+Third-party jars come from Maven Central, pinned with SHA-256 checksums in
+maven_install.json. To add or upgrade one, edit the maven.install() list in
+MODULE.bazel, then re-pin and refresh the module lockfile:
 
-    ]$ ant test
+    ]$ REPIN=1 bazel run @logreplay_maven//:pin
+    ]$ bazel mod deps --lockfile_mode=update
+
+JNotify 0.93 and the Tanuki Java Service Wrapper have no matching Maven
+artifacts, so they are vendored (with their JNI libraries) under third_party/.
+
+To run the replayer straight from the workspace with the development
+configuration (relative paths resolve against the directory you run it from):
+
+    ]$ bazel run //src/java:replay -- \
+           --jvm_flag=-Dsource=path/to/haproxy.log \
+           --jvm_flag=-Ddestination=http://localhost:8080
+
+Replayed log files are renamed to <name>.replayed.<timestamp>.
+
+PACKAGING
+
+    ]$ bazel build //:dist_development    # or //:dist_production
+
+produces bazel-bin/haproxy-log-replay-tool-<version>-<context>.tar.gz,
+containing the self-contained application jar, the service wrapper, the JNI
+libraries for each platform, the scripts in src/bin, and the configuration for
+that context in src/resources.
 
 INSTALLATION
 
-The ant deploy.* targets install the system into /opt/logreplay.  Configuration
-files will be deployed to /opt/logreplay/haproxy-log-replay-tool/src/resources/.
-Scripts will be installed to /opt/logreplay/haproxy-log-replay-tool/src/bin/.
+The deploy targets install a distribution into /opt/logreplay (as root). They
+create the `logreplay` service user and the /var/log/haproxy-log-replay-tool
+log directory, unpack the tarball, and point the
+/opt/logreplay/haproxy-log-replay-tool symlink at it. Configuration files end
+up in /opt/logreplay/haproxy-log-replay-tool/src/resources/ and scripts in
+/opt/logreplay/haproxy-log-replay-tool/src/bin/. See
+src/bin/deployment/install.sh for the settings you can override.
 
-To install the system with a simple configuration file enabling you to replay 
+To install the system with a simple configuration file enabling you to replay
 an existing haproxy log:
 
-    ]$ ant deploy.development 
+    ]$ bazel run --run_under=sudo //:deploy_development
 
-The configuration file installed by deploy.development will enable the replayer
-to consume a single log file called  
+The configuration file installed by deploy_development will enable the replayer
+to consume a single log file called
 /opt/logreplay/haproxy-log-replay-tool/logs/haproxy.log
 
-To install the system with a configuration suitable for "tailing" the files in 
-a directory as they are created (e.g. to consume the output of something like 
+To install the system with a configuration suitable for "tailing" the files in
+a directory as they are created (e.g. to consume the output of something like
 the Facebook Scribe log aggregating server):
 
-    ]$ ant deploy.production
+    ]$ bazel run --run_under=sudo //:deploy_production
 
 RUNNING
 
-The simplest case is just to point the system at an existing haproxy log file and replay the entire file.
+The simplest case is just to point the system at an existing haproxy log file
+and replay the entire file.
 
-    ]$ ant package
-    ]$ ant deploy.development
-    ]$ (cd /opt/logreplay; sh ./src/bin/run.sh)
+    ]$ bazel run --run_under=sudo //:deploy_development
+    ]$ (cd /opt/logreplay/haproxy-log-replay-tool; sh ./src/bin/run.sh)
 
-The deploy.production configuration requires jnotify to be installed.
-(for windows, jnotify.dll needs to be copied into a directory referenced by the 
-PATH env var)
+The production configuration watches the source directory with JNotify. Its
+JNI libraries are bundled for Linux (x86, x86_64) and Intel macOS; other
+platforms need a matching libjnotify on java.library.path.
  
 HAPROXY CONFIG
 

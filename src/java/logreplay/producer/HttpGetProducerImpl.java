@@ -1,6 +1,3 @@
-/**
- * 
- */
 package logreplay.producer;
 
 import java.util.Iterator;

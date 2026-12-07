@@ -1,5 +1,8 @@
 *~
-testResults/*
-build/*
-release/*
-logs/*
+
+# Bazel output symlinks and per-user settings
+/bazel-*
+/user.bazelrc
+
+# Runtime output when running the replayer from the workspace
+logs/

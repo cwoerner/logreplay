@@ -73,7 +73,7 @@ public abstract class Consumer<T> implements Runnable {
 	}
 	
 	public void run() {
-		threadCtx = Thread.currentThread().getName() + " (tid=" + Thread.currentThread().getId() + ")";
+		threadCtx = Thread.currentThread().getName() + " (tid=" + Thread.currentThread().threadId() + ")";
 		try {
 			runStartTime = System.currentTimeMillis();
 

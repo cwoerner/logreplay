@@ -52,7 +52,7 @@ public abstract class HttpGetRequestRunner implements Runnable {
 		Properties config = new Properties();
                 System.err.println("loading config from file " + fileName);
 		//config.load(getClass().getClassLoadeer().getResourceAsStream(fileName));
-                config.load(ClassLoader.getSystemClassLoader().getSystemResourceAsStream(fileName));
+                config.load(ClassLoader.getSystemResourceAsStream(fileName));
 		return config;
 	}
 
