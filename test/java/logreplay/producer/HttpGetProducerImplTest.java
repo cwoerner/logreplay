@@ -1,5 +1,9 @@
 package logreplay.producer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.Reader;
 import java.io.StringReader;
 import java.util.ArrayList;
@@ -9,7 +13,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.BrokenBarrierException;
 
-import junit.framework.TestCase;
 import logreplay.consumer.HttpGetConsumer;
 import logreplay.consumer.Consumer.ExitStatus;
 import logreplay.log.mapper.HttpGetHttpLogEntryMapper;
@@ -20,16 +23,19 @@ import logreplay.producer.FillException;
 import logreplay.producer.HttpGetProducerImpl;
 import logreplay.producer.Producer;
 
-import org.apache.http.client.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 
-public class HttpGetProducerImplTest extends TestCase {
+public class HttpGetProducerImplTest {
 
 	private HttpGetProducerImpl producer;
 	private List<String> logDataItems;
 	
-	protected void setUp() throws Exception {
-		super.setUp();
+	@BeforeEach
+	void setUp() throws Exception {
 		
 		
 		logDataItems = new ArrayList<String>();
@@ -62,17 +68,14 @@ public class HttpGetProducerImplTest extends TestCase {
 				new LoggingLogFileSourceTracker());
 	}
 
-	protected void tearDown() throws Exception {
-		super.tearDown();
-	}
-
+	@Test
 	public void testGetQueueDepth() throws FillException {
 		assertEquals(0, producer.getQueueDepth());
 		producer.start();
 		assertEquals(logDataItems.size(), producer.getQueueDepth());
 	}
 
-
+	@Test
 	public void testProducerWithConsumers() throws FillException {
 		
 		final class NonExecutingHttpGetConsumer extends HttpGetConsumer {
@@ -140,15 +143,16 @@ public class HttpGetProducerImplTest extends TestCase {
 			}
 		}
 		
-		assertEquals("all items in queue were consumed", 0, producer.getQueueDepth());
-		assertEquals("all items consumed were executed", logDataItems.size(), con1.getNumExecs() + con2.getNumExecs() + con3.getNumExecs());
+		assertEquals(0, producer.getQueueDepth(), "all items in queue were consumed");
+		assertEquals(logDataItems.size(), con1.getNumExecs() + con2.getNumExecs() + con3.getNumExecs(), "all items consumed were executed");
 		
-		assertTrue("exit status should be interrupted or ok", ExitStatus.error != con1.getExitStatus());
-		assertTrue("exit status should be interrupted or ok", ExitStatus.error != con2.getExitStatus());
-		assertTrue("exit status should be interrupted or ok", ExitStatus.error != con3.getExitStatus());
+		assertTrue(ExitStatus.error != con1.getExitStatus(), "exit status should be interrupted or ok");
+		assertTrue(ExitStatus.error != con2.getExitStatus(), "exit status should be interrupted or ok");
+		assertTrue(ExitStatus.error != con3.getExitStatus(), "exit status should be interrupted or ok");
 	}
 
 	
+	@Test
 	public void testTake() throws BrokenBarrierException, FillException {
 		HttpGetConsumer consumer = new HttpGetConsumer(producer) {
 			private int iters = 0;
@@ -179,7 +183,7 @@ public class HttpGetProducerImplTest extends TestCase {
 			}
 			i++;
 		}
-		assertEquals("make sure we actually took everything", logDataItems.size(), i);
+		assertEquals(logDataItems.size(), i, "make sure we actually took everything");
 		
 		// start the consumer, should be nothing there to take, so it will block
 		c1.start();

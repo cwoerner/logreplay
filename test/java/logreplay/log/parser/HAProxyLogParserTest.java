@@ -1,5 +1,11 @@
 package logreplay.log.parser;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
 import java.io.StringReader;
 import java.net.InetAddress;
 import java.net.MalformedURLException;
@@ -10,31 +16,31 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-import junit.framework.TestCase;
 import logreplay.log.HttpLogEntry;
 import logreplay.log.parser.LogFileSourceParser;
 import logreplay.log.parser.haproxy.HAProxyLogParser;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class HAProxyLogParserTest extends TestCase {
+
+public class HAProxyLogParserTest {
 
 	private LogFileSourceParser parser;
 	
-	protected void setUp() throws Exception {
-		super.setUp();
+	@BeforeEach
+	void setUp() throws Exception {
 		parser = new HAProxyLogParser();
 	}
 
-	protected void tearDown() throws Exception {
-		super.tearDown();
-	}
-
+	@Test
 	public void testParseReaderEmptyData() throws ParseException {
 		Iterator<HttpLogEntry> entIter = parser.parse(new StringReader(""));
 		assertNotNull(entIter);
 		assertFalse(entIter.hasNext());
 	}
 	
+	@Test
 	@SuppressWarnings("deprecation") // new URL(String): checks the lenient URL syntax the replayer accepts
 	public void testParseReaderBasic() throws ParseException { 
 		
@@ -103,9 +109,9 @@ public class HAProxyLogParserTest extends TestCase {
 				}
 			}
 			
-			assertTrue("has xff", hasXff);
-			assertTrue("has user agent", hasUA);
-			assertTrue("has referer", hasRef);
+			assertTrue(hasXff, "has xff");
+			assertTrue(hasUA, "has user agent");
+			assertTrue(hasRef, "has referer");
 			
 			numEntries++;
 		}

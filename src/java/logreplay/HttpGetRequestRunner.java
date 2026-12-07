@@ -12,7 +12,7 @@ import logreplay.consumer.HttpGetConsumer;
 import logreplay.producer.FillException;
 import logreplay.producer.Producer;
 
-import org.apache.http.client.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.log4j.Logger;
 
 

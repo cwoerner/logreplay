@@ -1,0 +1,16 @@
+load("@rules_java//java:java_library.bzl", "java_library")
+
+# Runs one JUnit 5 test class under `bazel test`; see junit5_test.bzl.
+java_library(
+    name = "runner",
+    srcs = ["BazelJUnit5Runner.java"],
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        "@logreplay_maven//:org_junit_jupiter_junit_jupiter_engine",
+    ],
+    deps = [
+        "@logreplay_maven//:org_junit_platform_junit_platform_engine",
+        "@logreplay_maven//:org_junit_platform_junit_platform_launcher",
+        "@logreplay_maven//:org_junit_platform_junit_platform_reporting",
+    ],
+)

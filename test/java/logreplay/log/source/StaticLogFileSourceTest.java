@@ -1,5 +1,9 @@
 package logreplay.log.source;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -7,21 +11,15 @@ import java.io.Reader;
 import java.util.Arrays;
 
 
-import junit.framework.TestCase;
 import logreplay.log.parser.haproxy.HAProxyLogParser;
 import logreplay.log.source.LogFileSource;
 import logreplay.log.source.StaticLogFileSource;
 
-public class StaticLogFileSourceTest extends TestCase {
+import org.junit.jupiter.api.Test;
 
-	protected void setUp() throws Exception {
-		super.setUp();
-	}
+public class StaticLogFileSourceTest {
 
-	protected void tearDown() throws Exception {
-		super.tearDown();
-	}
-
+	@Test
 	public void testGetReader() throws IOException {
 		
 		StringBuilder sb = new StringBuilder();
@@ -53,9 +51,10 @@ public class StaticLogFileSourceTest extends TestCase {
 		}
 		reader.close();
 		
-		assertEquals(sb.toString(), logData, sb.toString());
+		assertEquals(logData, sb.toString());
 	}
 	
+	@Test
 	public void testFileNameConstructor() throws IOException { 
 		File tmp = File.createTempFile("unittest", ".txt");
 		tmp.deleteOnExit();
@@ -64,6 +63,7 @@ public class StaticLogFileSourceTest extends TestCase {
 		assertTrue(new File(src.getId()).exists());
 	}
 	
+	@Test
 	public void testFileNameConstructorInvalidFileFails() throws IOException { 
 		File tmp = File.createTempFile("unittest", ".txt");
 		tmp.delete();
@@ -71,7 +71,7 @@ public class StaticLogFileSourceTest extends TestCase {
 		try { 
 			new StaticLogFileSource(tmp, new HAProxyLogParser());
 		} catch (Throwable t) { 
-			assertTrue(t.toString(), t instanceof IOException);
+			assertTrue(t instanceof IOException, t.toString());
 		}
 	}
 }

@@ -8,12 +8,12 @@ package(default_visibility = ["//visibility:public"])
 java_library(
     name = "logreplay",
     srcs = glob(["**/*.java"]),
-    resource_strip_prefix = "src/java",
-    resources = ["commons-logging.properties"],
+    # HttpClient 5 logs through SLF4J; this binds it to reload4j.
+    runtime_deps = ["@logreplay_maven//:org_slf4j_slf4j_reload4j"],
     deps = [
         "@logreplay_maven//:ch_qos_reload4j_reload4j",
-        "@logreplay_maven//:org_apache_httpcomponents_httpclient",
-        "@logreplay_maven//:org_apache_httpcomponents_httpcore",
+        "@logreplay_maven//:org_apache_httpcomponents_client5_httpclient5",
+        "@logreplay_maven//:org_apache_httpcomponents_core5_httpcore5",
     ],
 )
 

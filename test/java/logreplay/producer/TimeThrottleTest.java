@@ -1,11 +1,15 @@
 package logreplay.producer;
 
-import junit.framework.TestCase;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import logreplay.producer.TimeThrottle;
 import logreplay.producer.TimeThrottle.ThrottleSchedule;
 
+import org.junit.jupiter.api.Test;
 
-public class TimeThrottleTest extends TestCase {
+
+public class TimeThrottleTest {
 
 	private long interval = 200;
 	private long LOWER_PERCENTAGE_TOLERANCE = 80;
@@ -18,6 +22,7 @@ public class TimeThrottleTest extends TestCase {
 	private long time2 = time1 + 1000;
 	private long time3 = time2 + 1000;
 
+	@Test
 	public void testAheadOfSchedule() throws InterruptedException {
 		TimeThrottle throttle = new TimeThrottle(interval);
 		
@@ -49,6 +54,7 @@ public class TimeThrottleTest extends TestCase {
 		assertThrottleResponse(throttle, 0, false);
 	}
 
+	@Test
 	public void testBehdindScehdule() throws Exception {
 		TimeThrottle throttle = new TimeThrottle(interval);
 		
@@ -70,29 +76,28 @@ public class TimeThrottleTest extends TestCase {
 		//Change the timestamp and expect time delay as we have crossed a recheck interval
 		throttle.throttle(time2);
 		assertThrottleResponse(throttle, 0, true);
-		assertTrue("Unexpected deficit encountered: " + throttle.getLastThrottleDuration(),
-				throttle.getLastThrottleDuration() <= -210);
+		assertTrue(throttle.getLastThrottleDuration() <= -210, "Unexpected deficit encountered: " + throttle.getLastThrottleDuration());
 
 		throttle.throttle(time2);
 		assertThrottleResponse(throttle, 0, true);
-		assertTrue("Unexpected deficit encountered: " + throttle.getLastThrottleDuration(),
-		        throttle.getLastThrottleDuration() <= -210);
+		assertTrue(throttle.getLastThrottleDuration() <= -210, "Unexpected deficit encountered: " + throttle.getLastThrottleDuration());
 
 		// currently we're 210 seconds behind schedule...
 		// we log one 1000 ms in the future (790 ms ahead of schedule) so we should sleep for that time
 		
 		throttle.throttle(time3);
 		assertThrottleResponse(throttle, 790, false);
-		assertTrue("currently on schedule", throttle.getSchedule().getOffset() == 0);
-		assertTrue("we slept for some amount of time", throttle.getLastThrottleDuration() > 0 && throttle.getLastThrottleDuration() <= 790);
+		assertTrue(throttle.getSchedule().getOffset() == 0, "currently on schedule");
+		assertTrue(throttle.getLastThrottleDuration() > 0 && throttle.getLastThrottleDuration() <= 790, "we slept for some amount of time");
 		
 		
 		throttle.throttle(time3);
 		assertThrottleResponse(throttle, 0, false);
-		assertTrue("currently on schedule", throttle.getSchedule().getOffset() == 0);
-		assertTrue("we slept for some amount of time", throttle.getLastThrottleDuration() > 0 && throttle.getLastThrottleDuration() <= 790);
+		assertTrue(throttle.getSchedule().getOffset() == 0, "currently on schedule");
+		assertTrue(throttle.getLastThrottleDuration() > 0 && throttle.getLastThrottleDuration() <= 790, "we slept for some amount of time");
 	}
 	
+	@Test
 	public void testCalculatePauseTime() {
 		ThrottleSchedule deficit = new ThrottleSchedule(100l);	// start w/100 deficit
 		assertEquals(-90, deficit.adjustSchedule(10));			// last run was 10 faster than schedule, offset s/b -90
@@ -101,6 +106,7 @@ public class TimeThrottleTest extends TestCase {
 		assertEquals(0, deficit.getOffset());
 	}
 
+	@Test
 	public void testCalculatePauseTime_exceed() {
 		ThrottleSchedule deficit = new ThrottleSchedule(100l); 	// start w/100 deficit
 		assertEquals(10, deficit.adjustSchedule(110)); 			// last run was 110 faster than schedule, offset s/b +10
@@ -109,6 +115,7 @@ public class TimeThrottleTest extends TestCase {
 		assertEquals(20, deficit.getOffset());
 	}
 
+	@Test
 	public void testCalculatePauseTime_noDeficit() {
 		ThrottleSchedule deficit = new ThrottleSchedule(0l); 	// start w/no deficit
 		assertEquals(110, deficit.adjustSchedule(110));			// last run was 110 faster than schedule, offset s/b +110 
@@ -125,16 +132,16 @@ public class TimeThrottleTest extends TestCase {
 		ThrottleSchedule schedule = throttle.getSchedule();
 		long scheduleOffset = schedule.getOffset();
 		
-		assertEquals("Throttle unexpectedly designated as behind schedule.", behindSchedule, scheduleOffset < 0);
+		assertEquals(behindSchedule, scheduleOffset < 0, "Throttle unexpectedly designated as behind schedule.");
 		
 		if (expectedDelay != 0) {
 			Float percentage = (Float.valueOf(scheduleOffset) / Float.valueOf(expectedDelay)) * 100;
 			//System.out.println("ThrottledDuration " + throttledDuration + " expectedDelay " + expectedDelay + " Percentage " + percentage);
-			assertTrue("Throttle delay not within tolerance. ExpectedDelay: '" + expectedDelay + "', actualDelay: '"
-			        + scheduleOffset + "'", (percentage > LOWER_PERCENTAGE_TOLERANCE)
-			        || (percentage < UPPER_PERCENTAGE_TOLERANCE));
+			assertTrue((percentage > LOWER_PERCENTAGE_TOLERANCE)
+			        || (percentage < UPPER_PERCENTAGE_TOLERANCE), "Throttle delay not within tolerance. ExpectedDelay: '" + expectedDelay + "', actualDelay: '"
+			        + scheduleOffset + "'");
 		} else {
-			assertTrue("throttled duration = " + scheduleOffset + ", expected delay = " + expectedDelay, scheduleOffset <= 0);
+			assertTrue(scheduleOffset <= 0, "throttled duration = " + scheduleOffset + ", expected delay = " + expectedDelay);
 		}
 	}
 

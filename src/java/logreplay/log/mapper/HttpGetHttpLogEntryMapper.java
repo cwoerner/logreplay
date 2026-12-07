@@ -4,7 +4,7 @@ import java.net.URI;
 
 import logreplay.log.HttpLogEntry;
 
-import org.apache.http.client.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.log4j.Logger;
 
 

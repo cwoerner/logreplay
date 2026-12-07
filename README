@@ -10,6 +10,19 @@ downloads and pins its own (remotejdk 21).
     ]$ bazel build //...          # compile everything
     ]$ bazel test //...           # run the unit tests
 
+The tests are JUnit 5 (Jupiter), one Bazel test target per test class. Bazel's
+built-in runner only knows JUnit 4, so they run under a small JUnit Platform
+launcher in tools/junit5 (use junit5_test() from tools/junit5/junit5_test.bzl
+for new test targets). It supports --test_filter (a regex over method names)
+and writes the usual test.xml:
+
+    ]$ bazel test //test/java:TimeThrottleTest --test_filter=testCalculatePauseTime
+
+HTTP requests are made with Apache HttpClient 5 (classic API). HttpClient 5
+logs through SLF4J, which is bound to reload4j (slf4j-reload4j), so its log
+categories (org.apache.hc.*) are configured in log4j.properties like the
+replayer's own.
+
 Third-party jars come from Maven Central, pinned with SHA-256 checksums in
 maven_install.json. To add or upgrade one, edit the maven.install() list in
 MODULE.bazel, then re-pin and refresh the module lockfile:

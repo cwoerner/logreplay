@@ -1,5 +1,10 @@
 package logreplay.log;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -10,14 +15,17 @@ import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
-import junit.framework.TestCase;
 import logreplay.log.SequentialLogFileSourceIterator;
 import logreplay.log.SequentialLogFileSourceIterator.SequentialLogFileListener;
 import logreplay.log.parser.haproxy.HAProxyLogParser;
 import logreplay.log.source.LogFileSource;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class SequentialLogFileSourceIteratorTest extends TestCase {
+
+public class SequentialLogFileSourceIteratorTest {
 	private static final String prefix = "clickstream_log_";
 	private static final String suffix1 = "00000";
 	private static final String suffix2 = "00001";
@@ -27,8 +35,8 @@ public class SequentialLogFileSourceIteratorTest extends TestCase {
 	private TestFileGenerator t = null;
 	private NewFileGenerator t2 = null;
 	
-	protected void setUp() throws Exception {
-		super.setUp();
+	@BeforeEach
+	void setUp() throws Exception {
 		/*
 		 * Use a fresh, empty directory per test so that files left behind by other
 		 * tests (or other processes using java.io.tmpdir) can't leak in.  Leftover
@@ -45,8 +53,8 @@ public class SequentialLogFileSourceIteratorTest extends TestCase {
 	}
 
 
-	protected void tearDown() throws Exception {
-		super.tearDown();
+	@AfterEach
+	void tearDown() throws Exception {
 		if (null != t) t.deleteAllFiles();
 		if (null != t2) t2.deleteAllFiles();
 		File tmpDir = new File(dir);
@@ -60,6 +68,7 @@ public class SequentialLogFileSourceIteratorTest extends TestCase {
 	}
 	
 	
+	@Test
 	public void testNextWithLiveWatcher() throws Exception {
 
 		// create the test file first; it needs to be in place before we set up the iterator to wait for the 2nd file
@@ -79,7 +88,7 @@ public class SequentialLogFileSourceIteratorTest extends TestCase {
 			while (it.size() == 0 && System.currentTimeMillis() < deadline) {
 				Thread.sleep(50);
 			}
-			assertTrue("timed out waiting for file watcher to enqueue a source", it.size() > 0);
+			assertTrue(it.size() > 0, "timed out waiting for file watcher to enqueue a source");
 
 			assertTrue(it.hasNext());
 			LogFileSource name = it.next();
@@ -90,6 +99,7 @@ public class SequentialLogFileSourceIteratorTest extends TestCase {
 		}
 	}
 	
+	@Test
 	public void testIsLogfileReplayable() { 
 		assertTrue(SequentialLogFileSourceIterator.isFileReplayable("clickstream_log_12345"));
 		
@@ -107,6 +117,7 @@ public class SequentialLogFileSourceIteratorTest extends TestCase {
 		assertFalse(SequentialLogFileSourceIterator.isFileReplayable("CLICKSTREAM_LOG_12345"));
 	}
 	
+	@Test
 	public void testInitializeWithExistingSources() throws Exception { 
 
 		SequentialLogFileSourceIterator testIter = new SequentialLogFileSourceIterator(dir, new HAProxyLogParser(), true) {
@@ -134,6 +145,7 @@ public class SequentialLogFileSourceIteratorTest extends TestCase {
 		assertEquals(file3.getCanonicalPath(), sources[2].getId());
 	}
 	
+	@Test
 	public void testSequentialLogFileListenerFileCreatedHandlerLoadsFiles() throws IOException { 
 
 		BlockingQueue<LogFileSource> sources = new LinkedBlockingQueue<LogFileSource>();
@@ -166,13 +178,13 @@ public class SequentialLogFileSourceIteratorTest extends TestCase {
 		expectedLoadedFiles.addAll(logFileCreationEvents);
 		expectedLoadedFiles.remove(logFileCreationEvents.get(logFileCreationEvents.size() - 1));
 		
-		assertEquals("files 12344 - 12348 loaded ok", expectedLoadedFiles.size(), sources.size());
+		assertEquals(expectedLoadedFiles.size(), sources.size(), "files 12344 - 12348 loaded ok");
 		
 		Iterator<LogFileSource> it = sources.iterator();
 		while (it.hasNext()) { 
 			LogFileSource source = it.next();
 			String name = new File(source.getId()).getName();
-			assertTrue("failed to load filename " + name, expectedLoadedFiles.contains(name));
+			assertTrue(expectedLoadedFiles.contains(name), "failed to load filename " + name);
 			expectedLoadedFiles.remove(name);
 		}
 	}

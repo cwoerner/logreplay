@@ -1,9 +1,9 @@
-load("@rules_java//java:java_test.bzl", "java_test")
+load("//tools/junit5:junit5_test.bzl", "junit5_test")
 
-# One java_test per *Test.java, so that each test class is cached, sharded and
-# reported independently. Run them all with `bazel test //...`.
+# One JUnit 5 test target per *Test.java, so that each test class is cached
+# and reported independently. Run them all with `bazel test //...`.
 [
-    java_test(
+    junit5_test(
         name = src.rsplit("/", 1)[-1].removesuffix(".java"),
         size = "small",
         srcs = [src],
@@ -12,9 +12,8 @@ load("@rules_java//java:java_test.bzl", "java_test")
         deps = [
             "//src/java:logreplay",
             "@logreplay_maven//:ch_qos_reload4j_reload4j",
-            "@logreplay_maven//:junit_junit",
-            "@logreplay_maven//:org_apache_httpcomponents_httpclient",
-            "@logreplay_maven//:org_apache_httpcomponents_httpcore",
+            "@logreplay_maven//:org_apache_httpcomponents_client5_httpclient5",
+            "@logreplay_maven//:org_apache_httpcomponents_core5_httpcore5",
         ],
     )
     for src in glob(["**/*Test.java"])

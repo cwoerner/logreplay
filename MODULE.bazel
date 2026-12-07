@@ -19,13 +19,22 @@ maven.install(
     name = "logreplay_maven",
     artifacts = [
         "ch.qos.reload4j:reload4j:1.2.27",
-        "org.apache.httpcomponents:httpclient:4.5.14",
-        "org.apache.httpcomponents:httpcore:4.4.16",
-        # Transitive dependencies of httpclient, declared to use their latest
-        # releases rather than the older versions httpclient asks for.
-        "commons-codec:commons-codec:1.23.0",
-        "commons-logging:commons-logging:1.4.0",
-        "junit:junit:4.13.2",
+        "org.apache.httpcomponents.client5:httpclient5:5.6.5",
+        "org.apache.httpcomponents.core5:httpcore5:5.4.4",
+        # HttpClient 5 logs through SLF4J; route it to reload4j, which the
+        # replayer itself logs to. slf4j-api is declared to use the 2.x line
+        # rather than the 1.7 release httpclient5 asks for.
+        "org.slf4j:slf4j-api:2.0.20",
+        "org.slf4j:slf4j-reload4j:2.0.20",
+        # JUnit 5 (Jupiter); tests run under //tools/junit5:runner.
+        "org.junit.jupiter:junit-jupiter-api",
+        "org.junit.jupiter:junit-jupiter-engine",
+        "org.junit.platform:junit-platform-engine",
+        "org.junit.platform:junit-platform-launcher",
+        "org.junit.platform:junit-platform-reporting",
+    ],
+    boms = [
+        "org.junit:junit-bom:5.14.5",
     ],
     fail_if_repin_required = True,
     lock_file = "//:maven_install.json",
