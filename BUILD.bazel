@@ -18,7 +18,12 @@ load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//:version.bzl", "DIST_NAME", "VERSION")
 
-exports_files(["maven_install.json"])
+exports_files([
+    "maven_install.json",
+    # used by //test/systemd:systemd_test
+    "src/bin/deployment/install.sh",
+    "src/bin/deployment/mkuser.sh",
+])
 
 genrule(
     name = "build_info",
@@ -85,6 +90,7 @@ pkg_files(
         extension = "tar.gz",
         package_dir = "%s-%s" % (DIST_NAME, VERSION),
         package_file_name = "%s-%s-%s.tar.gz" % (DIST_NAME, VERSION, context),
+        visibility = ["//test/systemd:__pkg__"],
     )
     for context in [
         "development",

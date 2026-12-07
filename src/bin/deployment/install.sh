@@ -34,7 +34,12 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 # The tarball holds a single top-level directory: <dist_name>-<version>.
-dist_vname=$(tar -tzf "$dist_tarball" | head -n 1 | cut -d/ -f1)
+# (Read the whole listing: `| head` would kill tar with SIGPIPE under pipefail.)
+dist_vname=$(tar -tzf "$dist_tarball" | cut -d/ -f1 | sort -u)
+if [ -z "$dist_vname" ] || [ "$(printf '%s\n' "$dist_vname" | wc -l)" -ne 1 ]; then
+    echo "$0: $dist_tarball must contain exactly one top-level directory" >&2
+    exit 1
+fi
 install_dir=$install_basedir/$dist_vname
 echo "installing $dist_vname into $install_dir"
 
