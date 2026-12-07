@@ -1,0 +1,60 @@
+# systemd unit for the HAProxy log replayer.
+#
+# Installed by src/bin/deployment/install.sh, which replaces the @...@
+# placeholders. Manage it with:
+#   systemctl enable --now haproxy-log-replay
+#   journalctl -u haproxy-log-replay
+# Override settings with `systemctl edit haproxy-log-replay`, or set
+# JAVA_OPTS / JAVA_HOME in /etc/default/haproxy-log-replay.
+
+[Unit]
+Description=HAProxy log replayer (haproxy-log-replay-tool)
+Documentation=file://@INSTALL_DIR@/README
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=@USER@
+Group=@USER@
+SupplementaryGroups=@GROUP@
+WorkingDirectory=@INSTALL_DIR@
+Environment="JAVA_OPTS=-Xms100m -Xmx1024m"
+EnvironmentFile=-/etc/default/haproxy-log-replay
+ExecStart=@INSTALL_DIR@/src/bin/run.sh
+
+# On SIGTERM the replayer's shutdown hook stops the consumers; the JVM then
+# exits with 143 (128 + SIGTERM), which is a clean stop.
+SuccessExitStatus=143
+TimeoutStopSec=60
+# Restart after a crash; a finished replay of a static log exits 0 and stays stopped.
+Restart=on-failure
+RestartSec=10
+
+# Hardening. The replayer needs write access to its logs/ directory and to the
+# source log directory (replayed files are renamed); /opt, /var and data
+# volumes stay writable under ProtectSystem=full.
+# MemoryDenyWriteExecute is deliberately not set: it breaks the JVM's JIT compiler.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=full
+ProtectHome=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

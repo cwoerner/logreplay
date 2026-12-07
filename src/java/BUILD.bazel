@@ -2,7 +2,6 @@ load("@rules_java//java:java_binary.bzl", "java_binary")
 load("@rules_java//java:java_library.bzl", "java_library")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//:version.bzl", "VERSION")
-load("//tools/platforms:defs.bzl", "native_library_path_jvm_flags")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -10,7 +9,6 @@ java_library(
     name = "logreplay",
     srcs = glob(["**/*.java"]),
     deps = [
-        "//third_party/jnotify",
         "@logreplay_maven//:ch_qos_reload4j_reload4j",
         "@logreplay_maven//:org_apache_httpcomponents_httpclient",
         "@logreplay_maven//:org_apache_httpcomponents_httpcore",
@@ -43,8 +41,6 @@ sh_binary(
 
 java_binary(
     name = "replay_jvm",
-    data = ["//third_party/jnotify:native"],
-    jvm_flags = native_library_path_jvm_flags("third_party/jnotify"),
     main_class = "logreplay.HAProxyLogReplayer",
     runtime_deps = [
         ":logreplay",

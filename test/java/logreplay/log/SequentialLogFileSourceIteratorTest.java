@@ -73,8 +73,9 @@ public class SequentialLogFileSourceIteratorTest extends TestCase {
 		try {
 			t2.start();
 
-			// don't block forever in next() if the watcher never fires
-			long deadline = System.currentTimeMillis() + 10000;
+			// don't block forever in next() if the watcher never fires. Linux delivers
+			// inotify events at once; macOS's WatchService polls about every 10 seconds.
+			long deadline = System.currentTimeMillis() + 30000;
 			while (it.size() == 0 && System.currentTimeMillis() < deadline) {
 				Thread.sleep(50);
 			}
@@ -152,7 +153,7 @@ public class SequentialLogFileSourceIteratorTest extends TestCase {
 			// create the file so that the listener can verify that it exists
 			File newFile = createTempFile(dir, name);
 			// listener will try to load newFile.suffix - 1 (ie. for 12345 it will try to load 12344)
-			listener.fileCreated(1, newFile.getParent(), newFile.getName());
+			listener.fileCreated(newFile.getParent(), newFile.getName());
 		}
 
 		/*

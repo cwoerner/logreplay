@@ -4,15 +4,15 @@
 #   bazel build //:dist_production
 #   bazel run --run_under=sudo //:deploy_development   # installs into /opt/logreplay
 #
-# The tarballs contain the installed layout that src/bin/run.sh and
-# src/resources/wrapper.conf expect:
+# The tarballs contain the installed layout that src/bin/run.sh expects. They
+# are platform-independent: the application is pure Java.
 #
 #   haproxy-log-replay-tool-<version>/
 #     README, build_info.properties
-#     lib/java/*.jar                     application (deploy jar) + service wrapper jar
-#     lib/java/{x86_64,i386,i686}/       JNI libraries (lib/java/arch is symlinked at install time)
-#     src/bin/                           launch scripts and service wrapper executables
-#     src/resources/                     configuration (common + selected context)
+#     lib/java/haproxy-log-replay-tool-<version>.jar   application (self-contained deploy jar)
+#     src/bin/run.sh                                   launcher
+#     src/resources/                                   configuration (common + selected context)
+#     src/systemd/haproxy-log-replay.service.in        systemd unit template (filled in by install.sh)
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
@@ -38,49 +38,13 @@ pkg_files(
     name = "dist_app_jar",
     srcs = ["//src/java:haproxy-log-replay-tool_deploy.jar"],
     prefix = "lib/java",
-    # src/resources/wrapper.conf launches the versioned jar name.
     renames = {"//src/java:haproxy-log-replay-tool_deploy.jar": "%s-%s.jar" % (DIST_NAME, VERSION)},
 )
 
 pkg_files(
-    name = "dist_wrapper_jar",
-    srcs = ["//third_party/tanuki_wrapper:wrapper.jar"],
-    prefix = "lib/java",
-)
-
-# JNI libraries, in the per-`uname -p` directories the launch scripts expect.
-pkg_files(
-    name = "dist_native_x86_64",
-    srcs = [
-        "//third_party/jnotify:native/linux-x86_64/libjnotify.so",
-        "//third_party/tanuki_wrapper:native/linux-x86_64/libwrapper.so",
-    ],
-    prefix = "lib/java/x86_64",
-)
-
-[
-    pkg_files(
-        name = "dist_native_" + arch,
-        srcs = [
-            "//third_party/jnotify:native/linux-x86/libjnotify.so",
-            "//third_party/tanuki_wrapper:native/linux-x86/libwrapper.so",
-        ] + extra,
-        prefix = "lib/java/" + arch,
-    )
-    # On macOS `uname -p` reports i386, so the universal dylib lives there too.
-    for arch, extra in [
-        (
-            "i386",
-            ["//third_party/jnotify:native/darwin/libjnotify.dylib"],
-        ),
-        ("i686", []),
-    ]
-]
-
-pkg_files(
-    name = "dist_native_darwin_wrapper",
-    srcs = ["//third_party/tanuki_wrapper:native/darwin/libwrapper.jnilib"],
-    prefix = "lib/java",
+    name = "dist_systemd",
+    srcs = ["src/systemd/haproxy-log-replay.service.in"],
+    prefix = "src/systemd",
 )
 
 pkg_files(
@@ -115,12 +79,8 @@ pkg_files(
             ":dist_app_jar",
             ":dist_bin",
             ":dist_docs",
-            ":dist_native_darwin_wrapper",
-            ":dist_native_i386",
-            ":dist_native_i686",
-            ":dist_native_x86_64",
             ":dist_resources_" + context,
-            ":dist_wrapper_jar",
+            ":dist_systemd",
         ],
         extension = "tar.gz",
         package_dir = "%s-%s" % (DIST_NAME, VERSION),
@@ -133,8 +93,9 @@ pkg_files(
 ]
 
 # Installs a distribution into /opt/logreplay (needs root): creates the
-# service user and log directory, unpacks the tarball, and points the
-# /opt/logreplay/haproxy-log-replay-tool symlink at it.
+# service user and log directory, unpacks the tarball, points the
+# /opt/logreplay/haproxy-log-replay-tool symlink at it, and installs the
+# haproxy-log-replay systemd unit (not enabled or started).
 [
     sh_binary(
         name = "deploy_" + context,

@@ -17,8 +17,8 @@ MODULE.bazel, then re-pin and refresh the module lockfile:
     ]$ REPIN=1 bazel run @logreplay_maven//:pin
     ]$ bazel mod deps --lockfile_mode=update
 
-JNotify 0.93 and the Tanuki Java Service Wrapper have no matching Maven
-artifacts, so they are vendored (with their JNI libraries) under third_party/.
+The application is pure Java: no native libraries. Directory watching uses the
+JDK's java.nio.file.WatchService.
 
 To run the replayer straight from the workspace with the development
 configuration (relative paths resolve against the directory you run it from):
@@ -34,17 +34,19 @@ PACKAGING
     ]$ bazel build //:dist_development    # or //:dist_production
 
 produces bazel-bin/haproxy-log-replay-tool-<version>-<context>.tar.gz,
-containing the self-contained application jar, the service wrapper, the JNI
-libraries for each platform, the scripts in src/bin, and the configuration for
-that context in src/resources.
+containing the self-contained application jar, the src/bin/run.sh launcher,
+the configuration for that context in src/resources, and a systemd unit
+template in src/systemd.
 
 INSTALLATION
 
 The deploy targets install a distribution into /opt/logreplay (as root). They
 create the `logreplay` service user and the /var/log/haproxy-log-replay-tool
 log directory, unpack the tarball, and point the
-/opt/logreplay/haproxy-log-replay-tool symlink at it. Configuration files end
-up in /opt/logreplay/haproxy-log-replay-tool/src/resources/ and scripts in
+/opt/logreplay/haproxy-log-replay-tool symlink at it. On systemd hosts they
+also install (but don't enable or start) the haproxy-log-replay service.
+Configuration files end up in
+/opt/logreplay/haproxy-log-replay-tool/src/resources/ and the launcher in
 /opt/logreplay/haproxy-log-replay-tool/src/bin/. See
 src/bin/deployment/install.sh for the settings you can override.
 
@@ -65,15 +67,28 @@ the Facebook Scribe log aggregating server):
 
 RUNNING
 
-The simplest case is just to point the system at an existing haproxy log file
-and replay the entire file.
+As a systemd service (logs go to logs/ and the journal):
+
+    ]$ bazel run --run_under=sudo //:deploy_production
+    ]$ sudo systemctl enable --now haproxy-log-replay
+    ]$ journalctl -u haproxy-log-replay
+
+Settings in src/resources/haproxy-log-replay.properties can be overridden with
+system properties, e.g. in /etc/default/haproxy-log-replay:
+
+    JAVA_OPTS="-Xms100m -Xmx1024m -Ddestination=http://w.x.y.z"
+
+Or by hand. The simplest case is just to point the system at an existing
+haproxy log file and replay the entire file:
 
     ]$ bazel run --run_under=sudo //:deploy_development
-    ]$ (cd /opt/logreplay/haproxy-log-replay-tool; sh ./src/bin/run.sh)
+    ]$ sudo -u logreplay /opt/logreplay/haproxy-log-replay-tool/src/bin/run.sh
 
-The production configuration watches the source directory with JNotify. Its
-JNI libraries are bundled for Linux (x86, x86_64) and Intel macOS; other
-platforms need a matching libjnotify on java.library.path.
+run.sh honours JAVA_HOME and JAVA_OPTS.
+
+The production configuration watches the source directory for new files. On
+Linux this is immediate (inotify); on macOS the JDK polls, so new files can take
+around 10 seconds to be noticed.
  
 HAPROXY CONFIG
 

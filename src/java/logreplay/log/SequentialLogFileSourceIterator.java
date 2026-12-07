@@ -1,6 +1,15 @@
 package logreplay.log;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.ClosedWatchServiceException;
+import java.nio.file.FileSystems;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardWatchEventKinds;
+import java.nio.file.WatchEvent;
+import java.nio.file.WatchKey;
+import java.nio.file.WatchService;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -13,10 +22,7 @@ import java.util.regex.Pattern;
 import logreplay.log.parser.LogFileSourceParser;
 import logreplay.log.source.LogFileSource;
 import logreplay.log.source.StaticLogFileSource;
-
-import net.contentobjects.jnotify.JNotify;
-import net.contentobjects.jnotify.JNotifyException;
-import net.contentobjects.jnotify.JNotifyListener;
+import logreplay.log.tracker.RenamingStaticLogFileSourceTracker;
 
 import org.apache.log4j.Logger;
 
@@ -29,7 +35,11 @@ public class SequentialLogFileSourceIterator extends LogFileSourceIterator {
 	// \1 is prefix, \2 is sequence
 	private static final Pattern LOG_FILE_PATTERN = Pattern.compile("^(clickstream_log_)(\\d{5})$");
 	
-	protected static class SequentialLogFileListener implements JNotifyListener {
+	/**
+	 * Handles file-creation events from the directory watcher: when log file N
+	 * appears, log file N-1 is complete and is queued for replay.
+	 */
+	protected static class SequentialLogFileListener {
 
 		private final BlockingQueue<LogFileSource> sourceQueue;
 		private final LogFileSourceParser parser;
@@ -52,8 +62,7 @@ public class SequentialLogFileSourceIterator extends LogFileSourceIterator {
 			return new File(rootPath, prevFileName);
 		}
 		
-		@Override
-	    public void fileCreated(int wd, String rootPath, String name) {
+	    public void fileCreated(String rootPath, String name) {
 			
 			logger.info("handling file created event for fs obj '" + name + "'");
 			
@@ -94,7 +103,10 @@ public class SequentialLogFileSourceIterator extends LogFileSourceIterator {
 						}
 					}
 				} else { 
-					if (!name.equals("clickstream_log_current")) { 
+					if (name.contains(RenamingStaticLogFileSourceTracker.SUFFIX + ".")) {
+						// our own rename of a replayed file (WatchService reports renames-in as creates)
+						logger.debug("ignoring replayed log file '" + name + "'");
+					} else if (!name.equals("clickstream_log_current")) {
 						logger.warn("log file '" + name + "' doesn't match pattern");
 					}
 				}
@@ -103,12 +115,6 @@ public class SequentialLogFileSourceIterator extends LogFileSourceIterator {
 				logger.error("error creating logFile source for file '" + name + "'", e);
 			}
         }
-		public void fileRenamed(int wd, String rootPath, String oldName, String newName) {
-	    }
-	    public void fileModified(int wd, String rootPath, String name) {
-	    }
-	    public void fileDeleted(int wd, String rootPath, String name) {
-	    }
     };
 
 	
@@ -118,11 +124,12 @@ public class SequentialLogFileSourceIterator extends LogFileSourceIterator {
 	private final boolean useInitialFiles;
 	private final Set<String> initialFiles = new HashSet<String>();
 	private final String sourceDir;
-	private int watchId;
+	private WatchService watchService;
+	private Thread watchThread;
 	private boolean interrupted = false;
 	
 	/**
-	 * throws NullPointerException if there is some problem setting up the notification infrastructure
+	 * throws RuntimeException if the directory watcher cannot be set up
 	 */
 	public SequentialLogFileSourceIterator(String sourceDir, LogFileSourceParser parser) {
 		this(sourceDir, parser, false);
@@ -190,20 +197,27 @@ public class SequentialLogFileSourceIterator extends LogFileSourceIterator {
 	}
 	
 	/**
-	 * Removes the watcher thread.
+	 * Stops the directory watcher thread, if one was started.
 	 */
-	public void shutdown() {
-		try {
-			logger.info("shutting down jnotify watch id  '" + watchId + "'");
-			boolean res = JNotify.removeWatch(watchId);
-			if (!res) {
-				logger.error("remove watch returned false; maybe invalid watchId: " + watchId);
-			}
-			logger.info("removed jnotify watch id '" + watchId + "'");
-		} catch (JNotifyException e) {
-			logger.error("failed to cleanup jnotify watcher", e);
-			throw new RuntimeException("failed to cleanup jnotify watcher", e);
+	public synchronized void shutdown() {
+		if (null == watchService) {
+			return;
 		}
+		logger.info("shutting down directory watcher on '" + sourceDir + "'");
+		try {
+			watchService.close(); // unblocks the watcher thread's take()
+		} catch (IOException e) {
+			logger.error("failed to close directory watcher", e);
+			throw new RuntimeException("failed to close directory watcher", e);
+		} finally {
+			watchService = null;
+		}
+		try {
+			watchThread.join(5000);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+		logger.info("directory watcher stopped");
 	}
 		
 	protected void initialize() { 
@@ -305,9 +319,49 @@ public class SequentialLogFileSourceIterator extends LogFileSourceIterator {
 			throw new IllegalArgumentException("sourceName must not be null!");
 		}
 
-		watchId = JNotify.addWatch(sourceName, JNotify.FILE_CREATED, false, new SequentialLogFileListener(sources, parser, exclusionSet));
-		    		    
+		final Path dir = Paths.get(sourceName);
+		final WatchService service = FileSystems.getDefault().newWatchService();
+		dir.register(service, StandardWatchEventKinds.ENTRY_CREATE);
+		final SequentialLogFileListener listener = new SequentialLogFileListener(sources, parser, exclusionSet);
+
+		Thread thread = new Thread(() -> watch(service, dir, listener), "directory-watcher " + sourceName);
+		thread.setDaemon(true);
+		synchronized (this) {
+			watchService = service;
+			watchThread = thread;
+		}
+		thread.start();
+
 		logger.info("directory watcher registered on '" + sourceName + "'");
     }
+
+	/**
+	 * Watcher thread body: forwards file-creation events to the listener until
+	 * the watch service is closed by {@link #shutdown()}.
+	 */
+	private static void watch(WatchService service, Path dir, SequentialLogFileListener listener) {
+		String rootPath = dir.toString();
+		try {
+			while (true) {
+				WatchKey key = service.take();
+				for (WatchEvent<?> event : key.pollEvents()) {
+					if (event.kind() == StandardWatchEventKinds.OVERFLOW) {
+						logger.error("directory watcher event overflow on '" + rootPath + "'; file creation events were lost");
+						continue;
+					}
+					Path name = (Path) event.context();
+					listener.fileCreated(rootPath, name.toString());
+				}
+				if (!key.reset()) {
+					logger.error("directory '" + rootPath + "' is no longer accessible; stopping watcher");
+					return;
+				}
+			}
+		} catch (ClosedWatchServiceException e) {
+			// normal shutdown
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
 
 }
