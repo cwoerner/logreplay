@@ -3,29 +3,23 @@ package logreplay.consumer;
 import junit.framework.TestCase;
 import logreplay.consumer.HttpGetConsumer;
 
-import org.apache.http.HttpVersion;
-import org.apache.http.client.HttpClient;
-import org.apache.http.conn.params.ConnManagerParams;
+import org.apache.http.client.config.RequestConfig;
+import org.apache.http.client.methods.Configurable;
+import org.apache.http.impl.client.CloseableHttpClient;
 
 public class HttpGetConsumerTest extends TestCase {
 
-	protected void setUp() throws Exception {
-		super.setUp();
-	}
+	public void testCreateThreadSafeClient() throws Exception {
+		try (CloseableHttpClient client = HttpGetConsumer.createThreadSafeClient()) {
+			assertNotNull(client);
 
-	protected void tearDown() throws Exception {
-		super.tearDown();
-	}
-
-	public void testCreateThreadSafeClient() {
-		HttpClient client = HttpGetConsumer.createThreadSafeClient(HttpVersion.HTTP_1_1);
-		assertNotNull(client);
-		
-		assertEquals(Integer.valueOf(1000 * 60 * 5), (Integer) client.getParams().getParameter("http.socket.timeout"));
-		assertEquals(Integer.valueOf(0), (Integer) client.getParams().getParameter("http.connection.timeout"));
-		assertEquals(Long.valueOf(0), (Long) client.getParams().getParameter("http.connection-manager.timeout"));
-		
-		assertEquals(0, ConnManagerParams.getTimeout(client.getParams()));
+			// The builder's client exposes its default request configuration.
+			RequestConfig config = ((Configurable) client).getConfig();
+			assertEquals(1000 * 60 * 5, config.getSocketTimeout());
+			assertEquals(0, config.getConnectTimeout());
+			assertEquals(0, config.getConnectionRequestTimeout());
+			assertFalse("replayed paths must not be rewritten", config.isNormalizeUri());
+		}
 	}
 
 }

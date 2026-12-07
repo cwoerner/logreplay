@@ -11,7 +11,7 @@ java_library(
     srcs = glob(["**/*.java"]),
     deps = [
         "//third_party/jnotify",
-        "@logreplay_maven//:log4j_log4j",
+        "@logreplay_maven//:ch_qos_reload4j_reload4j",
         "@logreplay_maven//:org_apache_httpcomponents_httpclient",
         "@logreplay_maven//:org_apache_httpcomponents_httpcore",
     ],

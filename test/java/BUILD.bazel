@@ -16,8 +16,8 @@ load("//tools/platforms:defs.bzl", "native_library_path_jvm_flags")
         deps = [
             "//src/java:logreplay",
             "//third_party/jnotify",
+            "@logreplay_maven//:ch_qos_reload4j_reload4j",
             "@logreplay_maven//:junit_junit",
-            "@logreplay_maven//:log4j_log4j",
             "@logreplay_maven//:org_apache_httpcomponents_httpclient",
             "@logreplay_maven//:org_apache_httpcomponents_httpcore",
         ],

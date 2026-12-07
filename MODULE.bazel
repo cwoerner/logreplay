@@ -18,9 +18,9 @@ maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
 maven.install(
     name = "logreplay_maven",
     artifacts = [
-        "log4j:log4j:1.2.13",
-        "org.apache.httpcomponents:httpclient:4.0.1",
-        "org.apache.httpcomponents:httpcore:4.0.1",
+        "ch.qos.reload4j:reload4j:1.2.27",
+        "org.apache.httpcomponents:httpclient:4.5.14",
+        "org.apache.httpcomponents:httpcore:4.4.16",
         "junit:junit:4.13.2",
     ],
     fail_if_repin_required = True,
