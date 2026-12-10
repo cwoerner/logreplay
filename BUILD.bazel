@@ -1,0 +1,122 @@
+# Distribution packages and deployment.
+#
+#   bazel build //:dist_development     # -> bazel-bin/haproxy-log-replay-tool-<version>-development.tar.gz
+#   bazel build //:dist_production
+#   bazel run --run_under=sudo //:deploy_development   # installs into /opt/logreplay
+#
+# The tarballs contain the installed layout that src/bin/run.sh expects. They
+# are platform-independent: the application is pure Java.
+#
+#   haproxy-log-replay-tool-<version>/
+#     README, build_info.properties
+#     lib/java/haproxy-log-replay-tool-<version>.jar   application (self-contained deploy jar)
+#     src/bin/run.sh                                   launcher
+#     src/resources/                                   configuration (common + selected context)
+#     src/systemd/haproxy-log-replay.service.in        systemd unit template (filled in by install.sh)
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("//:version.bzl", "DIST_NAME", "VERSION")
+
+exports_files([
+    "maven_install.json",
+    # used by //test/systemd:systemd_test
+    "src/bin/deployment/install.sh",
+    "src/bin/deployment/mkuser.sh",
+])
+
+genrule(
+    name = "build_info",
+    outs = ["build_info.properties"],
+    cmd = "echo 'build.number=%s' > $@" % VERSION,
+)
+
+pkg_files(
+    name = "dist_docs",
+    srcs = [
+        "README",
+        ":build_info",
+    ],
+)
+
+pkg_files(
+    name = "dist_app_jar",
+    srcs = ["//src/java:haproxy-log-replay-tool_deploy.jar"],
+    prefix = "lib/java",
+    renames = {"//src/java:haproxy-log-replay-tool_deploy.jar": "%s-%s.jar" % (DIST_NAME, VERSION)},
+)
+
+pkg_files(
+    name = "dist_systemd",
+    srcs = ["src/systemd/haproxy-log-replay.service.in"],
+    prefix = "src/systemd",
+)
+
+pkg_files(
+    name = "dist_bin",
+    # Files directly in src/bin only; src/bin/deployment is install-time tooling.
+    srcs = glob(["src/bin/*"]),
+    attributes = pkg_attributes(mode = "0755"),
+    prefix = "src/bin",
+    strip_prefix = strip_prefix.files_only(),
+)
+
+[
+    pkg_files(
+        name = "dist_resources_" + context,
+        srcs = [
+            "//src/resources:common",
+            "//src/resources:" + context,
+        ],
+        prefix = "src/resources",
+        strip_prefix = strip_prefix.files_only(),
+    )
+    for context in [
+        "development",
+        "production",
+    ]
+]
+
+[
+    pkg_tar(
+        name = "dist_" + context,
+        srcs = [
+            ":dist_app_jar",
+            ":dist_bin",
+            ":dist_docs",
+            ":dist_resources_" + context,
+            ":dist_systemd",
+        ],
+        extension = "tar.gz",
+        package_dir = "%s-%s" % (DIST_NAME, VERSION),
+        package_file_name = "%s-%s-%s.tar.gz" % (DIST_NAME, VERSION, context),
+        visibility = ["//test/systemd:__pkg__"],
+    )
+    for context in [
+        "development",
+        "production",
+    ]
+]
+
+# Installs a distribution into /opt/logreplay (needs root): creates the
+# service user and log directory, unpacks the tarball, points the
+# /opt/logreplay/haproxy-log-replay-tool symlink at it, and installs the
+# haproxy-log-replay systemd unit (not enabled or started).
+[
+    sh_binary(
+        name = "deploy_" + context,
+        srcs = ["src/bin/deployment/install.sh"],
+        args = [
+            "$(rootpath :dist_%s)" % context,
+            "$(rootpath src/bin/deployment/mkuser.sh)",
+        ],
+        data = [
+            ":dist_" + context,
+            "src/bin/deployment/mkuser.sh",
+        ],
+    )
+    for context in [
+        "development",
+        "production",
+    ]
+]

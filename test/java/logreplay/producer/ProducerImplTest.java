@@ -1,12 +1,17 @@
 package logreplay.producer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
 import java.io.Reader;
 import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import junit.framework.TestCase;
 import logreplay.log.mapper.HttpGetHttpLogEntryMapper;
 import logreplay.log.parser.haproxy.HAProxyLogParser;
 import logreplay.log.source.LogFileSource;
@@ -15,19 +20,14 @@ import logreplay.producer.FillException;
 import logreplay.producer.HttpGetProducerImpl;
 import logreplay.producer.Producer;
 
-import org.apache.http.client.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+
+import org.junit.jupiter.api.Test;
 
 
-public class ProducerImplTest extends TestCase {
+public class ProducerImplTest {
 
-	protected void setUp() throws Exception {
-		super.setUp();
-	}
-
-	protected void tearDown() throws Exception {
-		super.tearDown();
-	}
-
+	@Test
 	public void testEmptySources() {
 		List<LogFileSource> sources = new ArrayList<LogFileSource>();
 		
@@ -42,6 +42,7 @@ public class ProducerImplTest extends TestCase {
 		}
 	}
 
+	@Test
 	public void testGetQueueDepth() throws FillException { 
 		Producer<?> producer = createTestProducer();
 		producer.start();
@@ -49,6 +50,7 @@ public class ProducerImplTest extends TestCase {
 		assertFalse(producer.isExhausted());
 	}
 
+	@Test
 	public void testTake() throws Exception {
 		
 		Producer<HttpGet> producer = createTestProducer();

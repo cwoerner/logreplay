@@ -1,6 +1,3 @@
-/**
- * 
- */
 package logreplay.log;
 
 import java.text.ParseException;

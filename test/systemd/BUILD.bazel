@@ -1,0 +1,29 @@
+# Integration test for the systemd deployment, in a container with systemd as
+# PID 1. Not part of `bazel test //...` because it needs Docker and a
+# privileged container; run it explicitly:
+#
+#   bazel run //test/systemd:systemd_test
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+
+sh_binary(
+    name = "systemd_test",
+    srcs = ["systemd_test.sh"],
+    args = [
+        "$(rootpath //:dist_development)",
+        "$(rootpath //:dist_production)",
+        "$(rootpath //:src/bin/deployment/install.sh)",
+        "$(rootpath //:src/bin/deployment/mkuser.sh)",
+        "$(rootpath Dockerfile)",
+        "$(rootpath fake_backend.py)",
+        "$(rootpath sample.log)",
+    ],
+    data = [
+        "Dockerfile",
+        "fake_backend.py",
+        "sample.log",
+        "//:dist_development",
+        "//:dist_production",
+        "//:src/bin/deployment/install.sh",
+        "//:src/bin/deployment/mkuser.sh",
+    ],
+)

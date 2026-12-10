@@ -2,48 +2,167 @@ README for haproxy-log-replay-tool
 
 BUILDING
 
-Requires a JDK (tested with 21) and Apache Ant 1.10+ with the optional JUnit
-task (e.g. on Debian/Ubuntu: apt-get install ant ant-optional).  All library
-dependencies are checked in under lib/java.
+The build uses Bazel (version pinned in .bazelversion). Install Bazelisk
+(https://github.com/bazelbuild/bazelisk, or `npm install -g @bazel/bazelisk`);
+it downloads the pinned Bazel automatically. No local JDK is needed: Bazel
+downloads and pins its own (remotejdk 21).
 
-    ]$ ant package
+    ]$ bazel build //...          # compile everything
+    ]$ bazel test //...           # run the unit tests
 
-To compile and run the unit tests (results are written to testResults/):
+The tests are JUnit 6 (Jupiter), one Bazel test target per test class. Bazel's
+built-in runner only knows JUnit 4, so they run under a small JUnit Platform
+launcher in tools/junit (use junit_test() from tools/junit/junit_test.bzl for
+new test targets). It supports --test_filter (a regex over method names)
+and writes the usual test.xml:
 
-    ]$ ant test
+    ]$ bazel test //test/java:TimeThrottleTest --test_filter=testCalculatePauseTime
+
+HTTP requests are made with Apache HttpClient 5 (classic API). HttpClient 5
+logs through SLF4J, which is bound to reload4j (slf4j-reload4j), so its log
+categories (org.apache.hc.*) are configured in log4j.properties like the
+replayer's own.
+
+Third-party jars come from Maven Central, pinned with SHA-256 checksums in
+maven_install.json. To add or upgrade one, edit the maven.install() list in
+MODULE.bazel, then re-pin and refresh the module lockfile:
+
+    ]$ REPIN=1 bazel run @logreplay_maven//:pin
+    ]$ bazel mod deps --lockfile_mode=update
+
+The application is pure Java: no native libraries. Directory watching uses the
+JDK's java.nio.file.WatchService.
+
+To run the replayer straight from the workspace with the development
+configuration (relative paths resolve against the directory you run it from):
+
+    ]$ bazel run //src/java:replay -- \
+           --jvm_flag=-Dsource=path/to/haproxy.log \
+           --jvm_flag=-Ddestination=http://localhost:8080
+
+Replayed log files are renamed to <name>.replayed.<timestamp>.
+
+To test the systemd deployment end to end (see HOST REQUIREMENTS) in a
+container with systemd as PID 1:
+
+    ]$ bazel run //test/systemd:systemd_test
+
+It builds an Ubuntu 24.04 image with systemd and a Java 21 runtime, installs
+both distributions with the real install script, and drives the service with
+systemctl: directory watching, replay, crash restart, clean stop, and a
+one-shot development replay. It needs Docker and permission to run a
+--privileged container, so it isn't part of `bazel test //...`. Behind a
+TLS-intercepting proxy, set EXTRA_CA_CERT=/path/to/proxy-ca.pem so apt in the
+image build trusts it.
+
+PACKAGING
+
+    ]$ bazel build //:dist_development    # or //:dist_production
+
+produces bazel-bin/haproxy-log-replay-tool-<version>-<context>.tar.gz,
+containing the self-contained application jar, the src/bin/run.sh launcher,
+the configuration for that context in src/resources, and a systemd unit
+template in src/systemd.
+
+HOST REQUIREMENTS
+
+To run the replayer at all:
+
+  * A Java 21 (or newer) runtime. run.sh uses $JAVA_HOME/bin/java if JAVA_HOME
+    is set, otherwise `java` on the PATH. Under systemd the PATH is systemd's
+    default (/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin), so either
+    install a JRE that provides /usr/bin/java (e.g. Debian/Ubuntu
+    openjdk-21-jre-headless, RHEL java-21-openjdk-headless) or set JAVA_HOME
+    in /etc/default/haproxy-log-replay.
+
+To install it with the deploy targets (src/bin/deployment/install.sh):
+
+  * Root access, tar, and the useradd/groupadd/usermod tools (shadow-utils or
+    passwd packages; libuser's luseradd etc. are also supported) to create the
+    `logreplay` user and the `scribed` group.
+
+To run it as a service:
+
+  * Linux with systemd 247 or newer, e.g. Debian 11+, Ubuntu 22.04+, or
+    RHEL/Rocky/AlmaLinux 9+. Tested with systemd 255 (Ubuntu 24.04). The unit
+    uses sandboxing options added up to systemd 247 (ProtectProc). Older
+    versions skip directives they don't recognise, logging a warning, so the
+    service runs with less isolation there. That configuration is untested.
+  * The install script installs the unit only if `systemctl` exists, and runs
+    `systemctl daemon-reload` only if systemd is the running init system. On
+    hosts without systemd (including macOS), the rest of the install still
+    works; run the replayer by hand with src/bin/run.sh (see RUNNING) or under
+    another supervisor.
+  * Because of the unit's sandboxing, the replayer:
+      - can't see /home, /root or /run/user (ProtectHome=yes). Keep the
+        source logs and any JDK set in JAVA_HOME elsewhere.
+      - can't write to /usr, /boot or /etc (ProtectSystem=full). Its logs
+        directory and the source log directory (replayed files are renamed
+        there) must be writable by the `logreplay` user, e.g. under /var,
+        /opt or a data volume such as /vol.
+      - gets a private /tmp, so source logs in the host's /tmp aren't visible.
+      - can only open IPv4, IPv6 and Unix sockets.
+    Relax these with `systemctl edit haproxy-log-replay` if your layout needs
+    it.
 
 INSTALLATION
 
-The ant deploy.* targets install the system into /opt/logreplay.  Configuration
-files will be deployed to /opt/logreplay/haproxy-log-replay-tool/src/resources/.
-Scripts will be installed to /opt/logreplay/haproxy-log-replay-tool/src/bin/.
+The deploy targets install a distribution into /opt/logreplay (as root). They
+create the `logreplay` service user and the /var/log/haproxy-log-replay-tool
+log directory, unpack the tarball, and point the
+/opt/logreplay/haproxy-log-replay-tool symlink at it. On systemd hosts they
+also install (but don't enable or start) the haproxy-log-replay service.
+Configuration files end up in
+/opt/logreplay/haproxy-log-replay-tool/src/resources/ and the launcher in
+/opt/logreplay/haproxy-log-replay-tool/src/bin/. See
+src/bin/deployment/install.sh for the settings you can override.
 
-To install the system with a simple configuration file enabling you to replay 
+To install the system with a simple configuration file enabling you to replay
 an existing haproxy log:
 
-    ]$ ant deploy.development 
+    ]$ bazel run --run_under=sudo //:deploy_development
 
-The configuration file installed by deploy.development will enable the replayer
-to consume a single log file called  
+The configuration file installed by deploy_development will enable the replayer
+to consume a single log file called
 /opt/logreplay/haproxy-log-replay-tool/logs/haproxy.log
 
-To install the system with a configuration suitable for "tailing" the files in 
-a directory as they are created (e.g. to consume the output of something like 
+To install the system with a configuration suitable for "tailing" the files in
+a directory as they are created (e.g. to consume the output of something like
 the Facebook Scribe log aggregating server):
 
-    ]$ ant deploy.production
+    ]$ bazel run --run_under=sudo //:deploy_production
 
 RUNNING
 
-The simplest case is just to point the system at an existing haproxy log file and replay the entire file.
+As a systemd service. The production configuration has no destination, so set
+one first. Settings in src/resources/haproxy-log-replay.properties can be
+overridden with system properties in /etc/default/haproxy-log-replay, which
+the unit reads (JAVA_OPTS replaces the default heap settings, so repeat them):
 
-    ]$ ant package
-    ]$ ant deploy.development
-    ]$ (cd /opt/logreplay; sh ./src/bin/run.sh)
+    ]$ bazel run --run_under=sudo //:deploy_production
+    ]$ echo 'JAVA_OPTS="-Xms100m -Xmx1024m -Ddestination=http://w.x.y.z"' \
+           | sudo tee /etc/default/haproxy-log-replay
+    ]$ sudo systemctl enable --now haproxy-log-replay
+    ]$ systemctl status haproxy-log-replay
 
-The deploy.production configuration requires jnotify to be installed.
-(for windows, jnotify.dll needs to be copied into a directory referenced by the 
-PATH env var)
+The service runs as `logreplay` and restarts if it crashes. The replayer's own
+logs go to /var/log/haproxy-log-replay-tool/ (via the logs/ symlink);
+`journalctl -u haproxy-log-replay` shows service starts, stops and anything
+written to stdout/stderr. With the development configuration the service
+replays its single log file and then exits successfully (it isn't restarted).
+After reinstalling or upgrading, `sudo systemctl restart haproxy-log-replay`.
+
+Or by hand. The simplest case is just to point the system at an existing
+haproxy log file and replay the entire file:
+
+    ]$ bazel run --run_under=sudo //:deploy_development
+    ]$ sudo -u logreplay /opt/logreplay/haproxy-log-replay-tool/src/bin/run.sh
+
+run.sh honours JAVA_HOME and JAVA_OPTS.
+
+The production configuration watches the source directory for new files. On
+Linux this is immediate (inotify); on macOS the JDK polls, so new files can take
+around 10 seconds to be noticed.
  
 HAPROXY CONFIG
 

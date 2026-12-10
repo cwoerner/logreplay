@@ -1,0 +1,37 @@
+# --- Hermeticity -------------------------------------------------------------
+
+# Fetch GitHub-hosted archives via mirror.bazel.build first (checksums still apply).
+common --downloader_config=tools/bazel_downloader.cfg
+
+# Fail rather than silently re-resolve if MODULE.bazel.lock is out of date.
+# After changing MODULE.bazel, refresh it with `bazel mod deps --lockfile_mode=update`.
+common --lockfile_mode=error
+
+# Build and run with a JDK that Bazel downloads and pins (remotejdk), never the
+# host's java/javac, so results don't depend on what's installed locally.
+common --java_language_version=21
+common --java_runtime_version=remotejdk_21
+common --tool_java_language_version=21
+common --tool_java_runtime_version=remotejdk_21
+
+# Don't leak the host's PATH/LD_LIBRARY_PATH etc. into actions and tests.
+common --incompatible_strict_action_env
+
+# Treat compiler warnings as errors in this project's own code.
+build --javacopt=-Werror
+build --javacopt=-Xlint:all
+build --javacopt=-Xlint:-options
+build --javacopt=-Xlint:-serial
+build --javacopt=-Xlint:-rawtypes
+build --javacopt=-Xlint:-unchecked
+# SequentialLogFileSourceIterator deliberately calls an overridable initialize()
+# from its constructor (tests override it).
+build --javacopt=-Xlint:-this-escape
+
+# --- Testing -----------------------------------------------------------------
+
+test --test_output=errors
+test --test_verbose_timeout_warnings
+
+# Local per-user overrides (not checked in).
+try-import %workspace%/user.bazelrc

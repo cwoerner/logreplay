@@ -1,26 +1,23 @@
 package logreplay.log.mapper;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.net.URISyntaxException;
 import java.util.Date;
 
-import junit.framework.TestCase;
 import logreplay.log.HttpLogEntry;
 import logreplay.log.mapper.HttpGetHttpLogEntryMapper;
 import logreplay.log.mapper.HttpLogEntryMapper;
 
-import org.apache.http.client.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+
+import org.junit.jupiter.api.Test;
 
 
-public class HttpGetHttpLogEntryMapperTest extends TestCase {
+public class HttpGetHttpLogEntryMapperTest {
 
-	protected void setUp() throws Exception {
-		super.setUp();
-	}
-
-	protected void tearDown() throws Exception {
-		super.tearDown();
-	}
-
-	public void testMap() { 
+	@Test
+	public void testMap() throws URISyntaxException { 
 		HttpLogEntryMapper<HttpGet> mapper = new HttpGetHttpLogEntryMapper("http://www.unittest.com");
 		HttpLogEntry httpReq = new HttpLogEntry(new Date(), "/path/to/something?x=y&z=123");
 		httpReq.addHeader("Referer", "http://www.google.com");
@@ -30,9 +27,9 @@ public class HttpGetHttpLogEntryMapperTest extends TestCase {
 		
 		assertEquals(get.getMethod(), HttpGet.METHOD_NAME);
 		
-		assertEquals("www.unittest.com", get.getURI().getHost());
-		assertEquals("/path/to/something", get.getURI().getPath());
-		assertEquals("http", get.getURI().getScheme());
-		assertEquals("x=y&z=123", get.getURI().getQuery());
+		assertEquals("www.unittest.com", get.getUri().getHost());
+		assertEquals("/path/to/something", get.getUri().getPath());
+		assertEquals("http", get.getUri().getScheme());
+		assertEquals("x=y&z=123", get.getUri().getQuery());
 	}
 }

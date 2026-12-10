@@ -1,6 +1,3 @@
-/**
- * 
- */
 package logreplay.producer;
 
 import java.util.Iterator;
@@ -11,7 +8,7 @@ import logreplay.log.mapper.HttpLogEntryMapper;
 import logreplay.log.source.LogFileSource;
 import logreplay.log.tracker.LogFileSourceTracker;
 
-import org.apache.http.client.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.log4j.Logger;
 
 

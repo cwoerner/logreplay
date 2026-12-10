@@ -1,5 +1,10 @@
 package logreplay;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.File;
 import java.io.Reader;
 import java.io.StringReader;
@@ -8,7 +13,6 @@ import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
 
-import junit.framework.TestCase;
 import logreplay.HAProxyLogReplayer;
 import logreplay.HttpGetRequestRunner;
 import logreplay.log.HttpLogEntry;
@@ -20,10 +24,13 @@ import logreplay.log.tracker.LogFileSourceTracker;
 import logreplay.log.tracker.RenamingStaticLogFileSourceTracker;
 import logreplay.producer.Producer;
 
-import org.apache.http.client.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 
-public class HAProxyLogReplayerTest extends TestCase {
+public class HAProxyLogReplayerTest {
 
 	private static final HAProxyLogParser parser = new HAProxyLogParser();
 
@@ -31,8 +38,8 @@ public class HAProxyLogReplayerTest extends TestCase {
 	private List<String> logDataItems2;
 	private LogFileSource[] logFileSources;
 	
-	protected void setUp() throws Exception {
-		super.setUp();
+	@BeforeEach
+	void setUp() throws Exception {
 		
 		logDataItems = new ArrayList<String>();
 		logDataItems.add("Apr 21 21:47:10 localhost.localdomain haproxy[9898]: 127.0.0.1:28738 [21/Apr/2010:21:47:09.513] http-fe http-be/www1 18/0/99/101/592 200 476 - - ---- 38/38/35/35/0 0/0 {http://www.unittest.com/page1.html|Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 5.1; Trident/4.0; GTB6.4; .NET CLR 1.1.4322)|} \"GET /index.html HTTP/1.1\"\n");
@@ -69,12 +76,10 @@ public class HAProxyLogReplayerTest extends TestCase {
 				}};
 	}
 	
-	protected void tearDown() throws Exception {
-		super.tearDown();
-	}
 
 	
 	
+	@Test
 	public void testCreateHttpRequestRunnerFromConfig() throws Exception {
 		
 		File tmp = File.createTempFile("test", ".log");
@@ -117,6 +122,7 @@ public class HAProxyLogReplayerTest extends TestCase {
 		return HAProxyLogReplayer.createHttpRequestRunnerFromConfig(props);
 	}
 	
+	@Test
 	public void testCreateProducer() throws Exception { 
 		HttpGetRequestRunner replayer = createTestReplayer();
 		Producer<HttpGet> producer = replayer.createProducer();
@@ -129,6 +135,7 @@ public class HAProxyLogReplayerTest extends TestCase {
 		assertTrue(tracker instanceof RenamingStaticLogFileSourceTracker);
 	}
 	
+	@Test
 	public void testCalculateInitialDeficitForThrottleWithOneZeroFiles() throws Exception {
 
 		LogFileSourceIterator iter = new SequentialLogFileSourceIterator(System.getProperty("java.io.tmpdir"), parser, false) { 
@@ -138,9 +145,10 @@ public class HAProxyLogReplayerTest extends TestCase {
 		};
 		
 		long initialDeficit = HAProxyLogReplayer.calculateInitialDeficitForThrottle(iter, parser);
-		assertEquals("no files = no deficit", 0, initialDeficit);
+		assertEquals(0, initialDeficit, "no files = no deficit");
 	}
 	
+	@Test
 	public void testCalculateInitialDeficitForThrottleWithOneInitialFile() throws Exception { 
 		
 		LogFileSourceIterator iter = new SequentialLogFileSourceIterator(System.getProperty("java.io.tmpdir"), parser, false) { 
@@ -150,13 +158,14 @@ public class HAProxyLogReplayerTest extends TestCase {
 			}
 		};
 		
-		assertEquals("expected number of sources were loaded into test fixture", 1, iter.toArray().length);
+		assertEquals(1, iter.toArray().length, "expected number of sources were loaded into test fixture");
 		
 		long initialDeficit = HAProxyLogReplayer.calculateInitialDeficitForThrottle(iter, parser);
 					
-		assertEquals("one initial file (the one the logger is writing to now) = no deficit", 0, initialDeficit);
+		assertEquals(0, initialDeficit, "one initial file (the one the logger is writing to now) = no deficit");
 	}
 
+	@Test
 	public void testCalculateInitialDeficitForThrottleWithMultipleInitialFiles() throws Exception { 
 		
 		LogFileSourceIterator iter = new SequentialLogFileSourceIterator(System.getProperty("java.io.tmpdir"), parser, false) { 
@@ -168,7 +177,7 @@ public class HAProxyLogReplayerTest extends TestCase {
 			}
 		};
 		
-		assertEquals("expected number of sources were loaded into test fixture", logFileSources.length, iter.toArray().length);
+		assertEquals(logFileSources.length, iter.toArray().length, "expected number of sources were loaded into test fixture");
 		
 		long initialDeficit = HAProxyLogReplayer.calculateInitialDeficitForThrottle(iter, parser);
 			

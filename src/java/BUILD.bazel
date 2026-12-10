@@ -1,0 +1,52 @@
+load("@rules_java//java:java_binary.bzl", "java_binary")
+load("@rules_java//java:java_library.bzl", "java_library")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("//:version.bzl", "VERSION")
+
+package(default_visibility = ["//visibility:public"])
+
+java_library(
+    name = "logreplay",
+    srcs = glob(["**/*.java"]),
+    # HttpClient 5 logs through SLF4J; this binds it to reload4j.
+    runtime_deps = ["@logreplay_maven//:org_slf4j_slf4j_reload4j"],
+    deps = [
+        "@logreplay_maven//:ch_qos_reload4j_reload4j",
+        "@logreplay_maven//:org_apache_httpcomponents_client5_httpclient5",
+        "@logreplay_maven//:org_apache_httpcomponents_core5_httpcore5",
+    ],
+)
+
+# The deployable application. Build the self-contained jar with
+#   bazel build //src/java:haproxy-log-replay-tool_deploy.jar
+# Configuration is deliberately not bundled: the distribution supplies it from
+# src/resources/ on the classpath (see //:dist_development, //:dist_production).
+java_binary(
+    name = "haproxy-log-replay-tool",
+    deploy_manifest_lines = ["Implementation-Version: " + VERSION],
+    main_class = "logreplay.HAProxyLogReplayer",
+    runtime_deps = [":logreplay"],
+)
+
+# Runs the replayer locally with the development configuration, from the
+# directory `bazel run` was invoked in (so relative paths and logs/ land there):
+#   bazel run //src/java:replay -- \
+#       --jvm_flag=-Dsource=path/to/haproxy.log \
+#       --jvm_flag=-Ddestination=http://localhost:8080
+# Note: the replayer renames each log file to <name>.replayed.<timestamp> once
+# it has been replayed.
+sh_binary(
+    name = "replay",
+    srcs = ["replay.sh"],
+    data = [":replay_jvm"],
+)
+
+java_binary(
+    name = "replay_jvm",
+    main_class = "logreplay.HAProxyLogReplayer",
+    runtime_deps = [
+        ":logreplay",
+        "//src/resources:common_classpath",
+        "//src/resources:development_classpath",
+    ],
+)

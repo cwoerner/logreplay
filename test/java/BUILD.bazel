@@ -1,0 +1,20 @@
+load("//tools/junit:junit_test.bzl", "junit_test")
+
+# One JUnit test target per *Test.java, so that each test class is cached
+# and reported independently. Run them all with `bazel test //...`.
+[
+    junit_test(
+        name = src.rsplit("/", 1)[-1].removesuffix(".java"),
+        size = "small",
+        srcs = [src],
+        test_class = src.removesuffix(".java").replace("/", "."),
+        runtime_deps = ["//test/resources"],
+        deps = [
+            "//src/java:logreplay",
+            "@logreplay_maven//:ch_qos_reload4j_reload4j",
+            "@logreplay_maven//:org_apache_httpcomponents_client5_httpclient5",
+            "@logreplay_maven//:org_apache_httpcomponents_core5_httpcore5",
+        ],
+    )
+    for src in glob(["**/*Test.java"])
+]

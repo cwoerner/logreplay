@@ -1,52 +1,64 @@
 package logreplay.consumer;
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
+import java.io.OutputStream;
 
 import logreplay.producer.Producer;
 
-import org.apache.http.HttpEntity;
-import org.apache.http.HttpResponse;
-import org.apache.http.HttpVersion;
-import org.apache.http.client.ClientProtocolException;
-import org.apache.http.client.HttpClient;
-import org.apache.http.client.methods.HttpGet;
-import org.apache.http.conn.scheme.PlainSocketFactory;
-import org.apache.http.conn.scheme.Scheme;
-import org.apache.http.conn.scheme.SchemeRegistry;
-import org.apache.http.impl.client.DefaultHttpClient;
-import org.apache.http.impl.conn.SingleClientConnManager;
-import org.apache.http.params.BasicHttpParams;
-import org.apache.http.params.HttpParams;
-import org.apache.http.params.HttpProtocolParams;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.BasicHttpClientConnectionManager;
+import org.apache.hc.core5.http.ClassicHttpResponse;
+import org.apache.hc.core5.http.HttpEntity;
+import org.apache.hc.core5.util.Timeout;
 import org.apache.log4j.Logger;
 
 
 public class HttpGetConsumer extends Consumer<HttpGet>  {
 	private final Logger logger = Logger.getLogger(HttpGetConsumer.class);
 	
-	private final HttpClient http11Client;
+	private final CloseableHttpClient http11Client;
 
 	public HttpGetConsumer(Producer<HttpGet> producer) {
 		super(producer);
-		this.http11Client = createThreadSafeClient(HttpVersion.HTTP_1_1);
+		this.http11Client = createThreadSafeClient();
 	}
 	
-	protected static HttpClient createThreadSafeClient(HttpVersion version) {
-	    HttpParams params = new BasicHttpParams();
-	    params.setParameter("http.socket.timeout", Integer.valueOf(1000 * 60 * 5)); // 5 min timeout on socket connection (SO_TIMEOUT)
-		params.setParameter("http.connection.timeout", Integer.valueOf(0)); // no timeout on http connection
-		params.setParameter("http.connection-manager.timeout", Long.valueOf(0)); // no timeout on http connection manager
-	    
-        HttpProtocolParams.setVersion(params, version);      
-        
-        SchemeRegistry schemeRegistry = new SchemeRegistry();
-        schemeRegistry.register(new Scheme("http", PlainSocketFactory.getSocketFactory(), 80));
-		
-		return new DefaultHttpClient(new SingleClientConnManager(params, schemeRegistry), params);
-    }
+	static final Timeout SOCKET_TIMEOUT = Timeout.ofMinutes(5); // timeout on socket reads (SO_TIMEOUT)
+	static final Timeout CONNECT_TIMEOUT = Timeout.DISABLED; // no timeout on establishing a connection
+	static final Timeout CONNECTION_REQUEST_TIMEOUT = Timeout.DISABLED; // no timeout waiting for the connection manager
+
+	/**
+	 * Creates a client for one consumer thread: a single HTTP/1.1 connection
+	 * (each consumer has its own client), with the timeouts above.
+	 */
+	protected static CloseableHttpClient createThreadSafeClient() {
+		return HttpClients.custom()
+				.setConnectionManager(createConnectionManager())
+				.setDefaultRequestConfig(createRequestConfig())
+				// Replay requests as logged: don't add Accept-Encoding or decompress responses.
+				.disableContentCompression()
+				.build();
+	}
+
+	static BasicHttpClientConnectionManager createConnectionManager() {
+		BasicHttpClientConnectionManager connectionManager = new BasicHttpClientConnectionManager();
+		connectionManager.setConnectionConfig(ConnectionConfig.custom()
+				.setSocketTimeout(SOCKET_TIMEOUT)
+				.setConnectTimeout(CONNECT_TIMEOUT)
+				.build());
+		return connectionManager;
+	}
+
+	static RequestConfig createRequestConfig() {
+		return RequestConfig.custom()
+				.setConnectionRequestTimeout(CONNECTION_REQUEST_TIMEOUT)
+				.build();
+	}
 
 	@Override
 	protected long execute(HttpGet request) throws ConsumerException { 
@@ -55,41 +67,13 @@ public class HttpGetConsumer extends Consumer<HttpGet>  {
 			logger.trace("request: " + request.toString());
 		}
 
-		HttpResponse response;
-		HttpEntity entity;
-		int statusCode;
-		long size;
-		long requestStartTime, requestEndTime, parseTime;
-
-		requestStartTime = System.currentTimeMillis();
+		final long requestStartTime = System.currentTimeMillis();
+		long parseTime;
 
 		try { 
-			response = http11Client.execute(request);
-			requestEndTime = System.currentTimeMillis();
-
-			statusCode = response.getStatusLine().getStatusCode();
-			if (statusCode == -1) {
-				//handle failure, log, re-request, and determine if time to throttle sending	        	
-				logger.warn("failed to issue request (statusCode: " + statusCode + ")");
-			}
-
-			entity = response.getEntity();
-			if (entity != null) {
-				//Required to read the stream
-				size = getContentSize(entity);
-				parseTime = System.currentTimeMillis();
-				if (logger.isTraceEnabled()) {
-					logger.trace("request: '" + (requestEndTime - requestStartTime) + "', data: '" + (parseTime - requestEndTime) + "', statusCode: "  + statusCode + "', size: " + size);
-				}
-
-			} else { 
-				parseTime = requestEndTime;
-			}
-
-		} catch (ClientProtocolException cpe) { 
-			throw new ConsumerException("failed to execute http client", cpe);
+			parseTime = http11Client.execute(request, response -> handleResponse(response, requestStartTime));
 		} catch (IOException ioe) { 
-			throw new ConsumerException("failed to get content size from response", ioe);
+			throw new ConsumerException("failed to execute request '" + request + "'", ioe);
 		}
 
 		if (logger.isTraceEnabled()) {
@@ -98,26 +82,42 @@ public class HttpGetConsumer extends Consumer<HttpGet>  {
 
 		return parseTime - requestStartTime;
 	}
+
+	/**
+	 * Reads the whole response body (so the connection can be reused) and
+	 * returns the time at which it finished.
+	 */
+	private long handleResponse(ClassicHttpResponse response, long requestStartTime) throws IOException {
+		long requestEndTime = System.currentTimeMillis();
+		int statusCode = response.getCode();
+
+		HttpEntity entity = response.getEntity();
+		if (entity == null) {
+			return requestEndTime;
+		}
+
+		long size = getContentSize(entity);
+		long parseTime = System.currentTimeMillis();
+		if (logger.isTraceEnabled()) {
+			logger.trace("request: '" + (requestEndTime - requestStartTime) + "', data: '" + (parseTime - requestEndTime) + "', statusCode: "  + statusCode + "', size: " + size);
+		}
+		return parseTime;
+	}
 	
 	@Override
-	public void shutdown() { 
-	    http11Client.getConnectionManager().shutdown();
+	public void shutdown() {
+		try {
+			http11Client.close();
+		} catch (IOException e) {
+			logger.warn("error closing http client", e);
+		}
 	}
 
+	/** Reads the entity to the end, returning its length in bytes. */
 	long getContentSize(HttpEntity entity) throws IOException {
-		InputStream stream = null;
-		BufferedReader reader = null;
-		try { 
-			long size = 0;
-			stream = entity.getContent();
-			reader = new BufferedReader(new InputStreamReader(stream));
-			for (long bufferSize = 4096, skip = bufferSize; skip == bufferSize; size += (skip = reader.skip(bufferSize)))
-				; // noop
-			return size;
-		} finally { 
-			reader.close();
-			stream.close();
+		try (InputStream stream = entity.getContent()) {
+			return stream.transferTo(OutputStream.nullOutputStream());
 		}
-    }
-	
+	}
+
 }

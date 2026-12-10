@@ -1,0 +1,36 @@
+# Runtime configuration. HAProxyLogReplayer loads haproxy-log-replay.properties
+# and log4j.properties from the classpath root.
+#
+# The java_library targets put the files at the classpath root for `bazel run`;
+# the filegroups feed the distribution packages in //:BUILD.bazel, where the
+# files live in src/resources/ on disk, as the launch scripts expect.
+load("@rules_java//java:java_library.bzl", "java_library")
+
+package(default_visibility = ["//visibility:public"])
+
+java_library(
+    name = "common_classpath",
+    resource_strip_prefix = "src/resources/common",
+    resources = ["common/log4j.properties"],
+)
+
+java_library(
+    name = "development_classpath",
+    resource_strip_prefix = "src/resources/development",
+    resources = ["development/haproxy-log-replay.properties"],
+)
+
+filegroup(
+    name = "common",
+    srcs = glob(["common/*"]),
+)
+
+filegroup(
+    name = "development",
+    srcs = glob(["development/*"]),
+)
+
+filegroup(
+    name = "production",
+    srcs = glob(["production/*"]),
+)
