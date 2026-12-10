@@ -1,4 +1,4 @@
-package logreplay.testing.junit5;
+package logreplay.testing.junit;
 
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass;
 import static org.junit.platform.launcher.EngineFilter.includeEngines;
@@ -22,7 +22,7 @@ import org.junit.platform.launcher.listeners.TestExecutionSummary;
 import org.junit.platform.reporting.legacy.xml.LegacyXmlReportGeneratingListener;
 
 /**
- * Runs one JUnit 5 (Jupiter) test class as a Bazel test, in place of Bazel's
+ * Runs one JUnit Jupiter test class as a Bazel test, in place of Bazel's
  * JUnit 4 runner:
  * <ul>
  * <li>exits non-zero if any test fails, or if the class has no tests (which
@@ -31,16 +31,16 @@ import org.junit.platform.reporting.legacy.xml.LegacyXmlReportGeneratingListener
  * names ({@code TESTBRIDGE_TEST_ONLY});</li>
  * <li>writes a JUnit XML report to {@code XML_OUTPUT_FILE}.</li>
  * </ul>
- * Usage: {@code BazelJUnit5Runner <fully.qualified.TestClass>}
+ * Usage: {@code BazelJUnitRunner <fully.qualified.TestClass>}
  */
-public final class BazelJUnit5Runner {
+public final class BazelJUnitRunner {
 
-	private BazelJUnit5Runner() {
+	private BazelJUnitRunner() {
 	}
 
 	public static void main(String[] args) throws IOException {
 		if (args.length != 1) {
-			System.err.println("usage: BazelJUnit5Runner <test class>");
+			System.err.println("usage: BazelJUnitRunner <test class>");
 			System.exit(2);
 		}
 		String testClass = args[0];

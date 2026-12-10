@@ -1,9 +1,9 @@
-load("//tools/junit5:junit5_test.bzl", "junit5_test")
+load("//tools/junit:junit_test.bzl", "junit_test")
 
-# One JUnit 5 test target per *Test.java, so that each test class is cached
+# One JUnit test target per *Test.java, so that each test class is cached
 # and reported independently. Run them all with `bazel test //...`.
 [
-    junit5_test(
+    junit_test(
         name = src.rsplit("/", 1)[-1].removesuffix(".java"),
         size = "small",
         srcs = [src],

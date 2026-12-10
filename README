@@ -10,10 +10,10 @@ downloads and pins its own (remotejdk 21).
     ]$ bazel build //...          # compile everything
     ]$ bazel test //...           # run the unit tests
 
-The tests are JUnit 5 (Jupiter), one Bazel test target per test class. Bazel's
+The tests are JUnit 6 (Jupiter), one Bazel test target per test class. Bazel's
 built-in runner only knows JUnit 4, so they run under a small JUnit Platform
-launcher in tools/junit5 (use junit5_test() from tools/junit5/junit5_test.bzl
-for new test targets). It supports --test_filter (a regex over method names)
+launcher in tools/junit (use junit_test() from tools/junit/junit_test.bzl for
+new test targets). It supports --test_filter (a regex over method names)
 and writes the usual test.xml:
 
     ]$ bazel test //test/java:TimeThrottleTest --test_filter=testCalculatePauseTime
